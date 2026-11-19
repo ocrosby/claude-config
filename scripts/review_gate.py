@@ -50,14 +50,26 @@ SEVERITY_ALIASES = {
     "minor": "minor",
     "consider": "minor",
 }
-# `\W*` after the hashes tolerates decoration the bots put between the heading marker and the
-# severity word -- emoji, bold markers, quotes. A literal `\**` missed "## (warning) Critical Issue".
+# `[\W_]*?` absorbs whatever sits between the # markers and the severity word:
+# bold asterisks, underscores, and emoji such as the "#### <warning> Minor"
+# that twc-mercury-reviewer emits. Without it the section never opens and
+# every finding under it is invisible to the gate.
 HEADING = re.compile(
-    r"^\s*(?:#{1,6}\s*)?\W*(critical|must fix|moderate|should fix|minor|consider)\b[^\n]*$",
+    r"^\s*(?:#{1,6}\s*)?[\W_]*?(critical|must fix|moderate|should fix|minor|consider)\b[^\n]*$",
     re.IGNORECASE,
 )
+# Any other heading, or a bold-only line, closes the section that is open.
+# Scoping this to "## " alone let a deeper non-severity heading (e.g.
+# "#### Strengths") keep an earlier severity section open, so its bullets were
+# counted as findings. HEADING is tried first, so a severity heading still
+# opens a bucket rather than closing one.
+ANY_HEADING = re.compile(r"^\s*(?:#{1,6}\s+\S|\*\*[^*]+\*\*\s*$)")
+# Findings arrive as "- item", "* item" or "1. item" depending on the bot.
+BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
+BULLET_PREFIX = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 # A finding written as a bold-led paragraph rather than a list item, e.g.
 # "**`path/to/file:61-65`** -- stale comment". Bullets are matched separately.
+# A line that is *only* bold is a heading (above), not a finding.
 BOLD_FINDING = re.compile(r"^\s*\*\*\S")
 # "None", "n/a", "none found" under a severity heading is an empty bucket, not a finding.
 EMPTY_BUCKET = re.compile(
@@ -93,19 +105,22 @@ def parse_findings(body: str) -> dict[str, list[str]]:
     current: str | None = None
     for line in body.split("\n"):
         m = HEADING.match(line)
-        if m and len(line) < 140 and not line.lstrip().startswith("- "):
+        if m and len(line) < 140 and not BULLET.match(line):
             current = SEVERITY_ALIASES[m.group(1).lower()]
             continue
-        if line.startswith("## ") or line.strip() == "---":
-            if current and not HEADING.match(line):
-                current = None
+        # Any other heading, or a horizontal rule, closes the current section.
+        # Scoping this to "## " alone let a deeper non-severity heading (e.g.
+        # "#### Strengths") keep an earlier severity section open, so its
+        # bullets were counted as findings.
+        if ANY_HEADING.match(line) or line.strip() == "---":
+            current = None
             continue
         if current is None:
             continue
         if EMPTY_BUCKET.match(line):
             continue
-        if re.match(r"^\s*[-*]\s+\S", line):
-            found[current].append(re.sub(r"^\s*[-*]\s+", "", line).strip())
+        if BULLET.match(line):
+            found[current].append(BULLET_PREFIX.sub("", line).strip())
         elif BOLD_FINDING.match(line):
             found[current].append(line.strip())
         elif line.strip() and found[current] and not line.startswith("<!--"):
