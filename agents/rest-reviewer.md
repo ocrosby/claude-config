@@ -1,6 +1,6 @@
 ---
 name: rest-reviewer
-description: Reviews HTTP handler and route code for REST API convention compliance. Use when reviewing code that defines HTTP endpoints.
+description: Reviews HTTP handlers and routes for REST API convention compliance. Use when reviewing HTTP endpoint code.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan

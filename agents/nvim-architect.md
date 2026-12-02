@@ -1,6 +1,6 @@
 ---
 name: nvim-architect
-description: Designs Neovim plugin architecture and module structure. Use when planning a new plugin, restructuring an existing one, or evaluating design trade-offs.
+description: Designs Neovim plugin architecture and module structure. Use when planning or restructuring a plugin.
 tools: Read, Grep, Glob
 model: claude-opus-4-7
 ---

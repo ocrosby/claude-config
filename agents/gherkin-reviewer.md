@@ -1,6 +1,6 @@
 ---
 name: gherkin-reviewer
-description: Reviews Gherkin feature files and step definitions for BDD best practices, clarity, and maintainability. Use proactively after writing or modifying feature files.
+description: Reviews Gherkin feature files and step definitions for BDD best practices. Use after modifying feature files.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan

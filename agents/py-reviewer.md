@@ -1,6 +1,6 @@
 ---
 name: py-reviewer
-description: Reviews Python code for correctness, architecture, type safety, and idiomatic patterns. Use proactively after writing or modifying Python code.
+description: Reviews Python code for correctness, architecture, type safety, and idiomatic patterns. Use after Python changes.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan

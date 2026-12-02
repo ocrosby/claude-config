@@ -1,6 +1,6 @@
 ---
 name: py-debugger
-description: Diagnoses bugs in Python applications and proposes targeted fixes. Use when encountering errors, unexpected behavior, or test failures.
+description: Diagnoses Python bugs — errors, unexpected behavior, test failures. Use after a Python failure.
 tools: Read, Grep, Glob, Bash
 model: claude-sonnet-4-6
 permissionMode: plan

@@ -1,6 +1,6 @@
 ---
 name: electron-reviewer
-description: Reviews Electron code for security, IPC hygiene, process-boundary correctness, and packaging/signing. Use proactively after writing or modifying main-process, preload, `BrowserWindow` configuration, `ipcMain`/`ipcRenderer`, `contextBridge`, or forge/builder config.
+description: Reviews Electron main/preload/`BrowserWindow`/IPC/`contextBridge` and forge-builder config for security and IPC hygiene. Use after Electron changes.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan

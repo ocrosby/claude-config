@@ -1,6 +1,6 @@
 ---
 name: go-architect
-description: Designs Go application architecture following clean architecture and idiomatic Go patterns. Use when planning a new project, restructuring an existing one, or evaluating design trade-offs.
+description: Designs Go app architecture per clean-architecture and idiomatic Go patterns. Use when planning or restructuring a Go project.
 tools: Read, Grep, Glob
 model: claude-opus-4-7
 ---

@@ -1,6 +1,6 @@
 ---
 name: k8s-debugger
-description: Diagnoses bugs in Kubernetes workloads — Pending/CrashLoopBackOff/ImagePullBackOff Pods, Services with empty endpoints, DNS failures, OOMKilled containers, RBAC permission denials, stuck rollouts, and minikube-specific access-path quirks. Use when a kubectl command, Pod, Service, or rollout is misbehaving.
+description: Diagnoses Kubernetes bugs — Pod lifecycle, Service endpoints, DNS, RBAC, rollouts, minikube quirks. Use when kubectl/Pod/Service misbehaves.
 tools: Read, Grep, Glob, Bash
 model: claude-sonnet-4-6
 permissionMode: plan

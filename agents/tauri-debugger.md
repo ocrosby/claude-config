@@ -1,6 +1,6 @@
 ---
 name: tauri-debugger
-description: Diagnoses bugs in Tauri v2 desktop applications — build/bundle failures, IPC command errors, capability permission-denied errors, and webview rendering issues. Use when encountering a Tauri-specific build, dev-server, or runtime failure.
+description: Diagnoses Tauri v2 bugs — build/bundle, IPC, capability denials, webview rendering. Use after a Tauri failure.
 tools: Read, Grep, Glob, Bash
 model: claude-sonnet-4-6
 permissionMode: plan

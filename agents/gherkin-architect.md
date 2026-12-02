@@ -1,6 +1,6 @@
 ---
 name: gherkin-architect
-description: Designs BDD test architecture — feature file organization, step definition structure, and support layer. Use when planning a new BDD suite or restructuring an existing one.
+description: Designs BDD test architecture — feature file layout, step definitions, support layer. Use when planning or restructuring a BDD suite.
 tools: Read, Grep, Glob
 model: claude-opus-4-7
 ---

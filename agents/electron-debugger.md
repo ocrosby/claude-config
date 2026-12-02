@@ -1,6 +1,6 @@
 ---
 name: electron-debugger
-description: Diagnoses bugs in Electron apps and proposes targeted fixes. Use when encountering renderer/main-process errors, IPC failures, native-module load failures, packaging or auto-update failures, or `contextBridge` "undefined" symptoms.
+description: Diagnoses Electron bugs — renderer/main errors, IPC failures, native-module load, packaging, auto-update, `contextBridge` undefined. Use after an Electron failure.
 tools: Read, Grep, Glob, Bash
 model: claude-sonnet-4-6
 permissionMode: plan

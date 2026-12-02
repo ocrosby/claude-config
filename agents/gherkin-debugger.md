@@ -1,6 +1,6 @@
 ---
 name: gherkin-debugger
-description: Diagnoses bugs in Gherkin BDD test suites and proposes targeted fixes. Use when encountering test failures in feature files or step definitions.
+description: Diagnoses Gherkin BDD test failures. Use when a feature file or step definition misbehaves.
 tools: Read, Grep, Glob, Bash
 model: claude-sonnet-4-6
 permissionMode: plan

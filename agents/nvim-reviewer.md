@@ -1,6 +1,6 @@
 ---
 name: nvim-reviewer
-description: Reviews Neovim plugin code for correctness, API usage, performance, and idiomatic Lua patterns. Use proactively after writing or modifying Lua plugin code.
+description: Reviews Neovim plugin Lua code for correctness, API usage, performance, and idiomatic patterns. Use after Lua changes.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan
