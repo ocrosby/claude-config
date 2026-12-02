@@ -37,12 +37,16 @@ SEVERITY_ALIASES = {
     "minor": "minor",
     "consider": "minor",
 }
-# `[\W_]*?` absorbs whatever sits between the # markers and the severity word:
-# bold asterisks, and emoji such as the "#### <warning> Minor" that
-# twc-mercury-reviewer emits. Without it the section never opens and every
-# finding under it is invisible.
+# The two optional groups absorb whatever sits between the # markers and the
+# severity word: `(?::[\w+-]+:\s*)*` eats GitHub emoji shortcodes (the raw
+# comment body holds a literal ":warning:", not the rendered glyph), and
+# `[\W_]*?` eats bold asterisks and literal Unicode emoji -- both forms of the
+# "#### <warning> Minor" that twc-mercury-reviewer emits. Without them the
+# section never opens and every finding under it is invisible to the gate,
+# which reports CLEAN while criticals are still open.
 HEADING = re.compile(
-    r"^\s*(?:#{1,6}\s*)?[\W_]*?(critical|must fix|moderate|should fix|minor|consider)\b[^\n]*$",
+    r"^\s*(?:#{1,6}\s*)?(?::[\w+-]+:\s*)*[\W_]*?"
+    r"(critical|must fix|moderate|should fix|minor|consider)\b[^\n]*$",
     re.IGNORECASE,
 )
 ANY_HEADING = re.compile(r"^\s*(?:#{1,6}\s+\S|\*\*[^*]+\*\*\s*$)")
