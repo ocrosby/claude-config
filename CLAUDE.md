@@ -75,6 +75,10 @@ When I ask you to "create a thread" or "start a thread" in Slack: post a **singl
 
 **Why:** my stated preference (2026-10-28): the channel shows only the one-line summary; the detail lives under it.
 
+**Use as few words as possible** — in thread replies and in Jira comments. Lead with the point. When there is more than one brief point, use a bulleted list, not paragraphs. Do not restate context the reader already has from earlier in the thread, and drop verification narration, hedges and closing summaries. Keep the identifiers and links (job, build, PR, ticket, `file:line`) — those are the payload. Draft, then cut.
+
+**Why:** stated 2026-11-19 after a 6-reply QA failure thread in `#jetstream-qa` that was accurate but too long to skim — "everyone is busy so we need to get to the point". The detail was right; the volume made people read more than they needed to. This tightens the shape above, it does not replace it: the root line still stands alone and detail still goes in replies, just shorter ones.
+
 # Commit Messages
 
 Conventional Commits: `<type>(<scope>): <description>` — lowercase, imperative, no period. Types: `feat|fix|docs|style|refactor|perf|test|build|ci|chore`. Breaking = `!` + `BREAKING CHANGE:` footer.
@@ -180,3 +184,7 @@ Naming disambiguates env when it's not prod: `jenkins-<region>` for prod, `jenki
 # Documentation Preferences
 
 - **Table of contents:** always a horizontal, centered row of links (`<p align="center">` with links separated by ` · `), never a vertical bulleted list. Omit sections readers rarely need to jump to: Overview, Introduction, License (and similar boilerplate). Applies to every README and doc, in every project.
+
+<!-- postman-cli:installation:start -->
+Postman CLI is installed on this device, and can be used for API Engineering work.
+<!-- postman-cli:installation:end -->
