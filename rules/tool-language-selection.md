@@ -1,5 +1,10 @@
 ---
-description: When scoping a new standalone tool (CLI, linter, formatter, code generator), name the signal that drove the language pick. Rust for tree-sitter/AST-heavy work or stylua-shelf ecosystem-consistency; Go for CI plumbing/cloud-native or existing-Go-tool code-sharing. Consultation-only — no `paths` glob.
+description: When scoping a new standalone tool (CLI, linter, formatter, code generator), name the signal that drove the language pick. Rust for tree-sitter/AST-heavy work or stylua-shelf ecosystem-consistency; Go for CI plumbing/cloud-native or existing-Go-tool code-sharing. Consultation-only — Read on-demand by `/architect design` and similar workflows. Pointer kept in CLAUDE.md.
+paths:
+  - "**/ADR-*.md"
+  - "**/adr/*.md"
+  - "**/docs/adr/**"
+  - "**/decisions/*.md"
 ---
 
 # Tool Language Selection

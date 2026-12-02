@@ -1,5 +1,11 @@
 ---
-description: The canonical three-bucket structured-review format (Must Fix / Should Fix / Consider) used by every reviewer agent, audit skill, and grill workflow. Forbids synonyms (Critical/Warning/Suggestion, Blocker/Major/Minor, Error/Warning/Info) — the three terms are authoritative.
+description: The canonical three-bucket structured-review format (Must Fix / Should Fix / Consider) used by every reviewer agent, audit skill, and grill workflow. Forbids synonyms (Critical/Warning/Suggestion, Blocker/Major/Minor, Error/Warning/Info) — the three terms are authoritative. Consultation-only — reviewer agents and audit skills Read this file when they produce a report.
+paths:
+  - "agents/*-reviewer.md"
+  - "skills/audit/**"
+  - "skills/code/review.md"
+  - "skills/code/grill.md"
+  - "skills/docs/review.md"
 ---
 
 # Findings Format

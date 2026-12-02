@@ -1,5 +1,10 @@
 ---
-description: Conventions for Everygen image generation — aspect-ratio-to-paper-size mapping, resolution-to-use-case, batch sizing math, and reusable style packs (coloring-book line art, cover art) for printable image sets. Referenced by `/image-book`.
+description: Conventions for Everygen image generation — aspect-ratio-to-paper-size mapping, resolution-to-use-case, batch sizing math, and reusable style packs (coloring-book line art, cover art) for printable image sets. Referenced by `/image-book` and `/kdp`; those skills Read this rule when they run.
+paths:
+  - "book.yaml"
+  - "**/book.yaml"
+  - "**/images/*.jpg"
+  - "**/_preview.pdf"
 ---
 
 # Everygen Image Generation Conventions
