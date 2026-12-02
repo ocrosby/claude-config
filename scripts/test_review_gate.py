@@ -489,6 +489,16 @@ def test_emoji_decorated_heading_still_opens_the_section() -> None:
     ]
 
 
+def test_shortcode_decorated_heading_still_opens_the_section() -> None:
+    """GitHub renders ":warning:" but the API returns it verbatim.
+
+    A bot that writes the shortcode rather than the glyph hits the same
+    invisible-section bug as the emoji case above.
+    """
+    body = "#### :warning: Minor\n\n1. unescaped sed on line 237.\n"
+    assert review_gate.parse_findings(body)["minor"] == ["unescaped sed on line 237."]
+
+
 def test_numbered_findings_are_counted() -> None:
     body = "### Must Fix\n\n1. first problem\n2. second problem\n"
     assert review_gate.parse_findings(body)["critical"] == [
