@@ -1,6 +1,6 @@
 ---
 name: tauri-reviewer
-description: Reviews Tauri v2 command handlers, capability/permission files, and frontend invoke() call sites for security and correctness. Use when reviewing code that defines #[tauri::command] functions, capabilities/*.json, or tauri.conf.json.
+description: Reviews Tauri v2 command handlers, capability/permission files, and frontend invoke() call sites for security and correctness.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan

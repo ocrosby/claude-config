@@ -1,6 +1,6 @@
 ---
 name: electron-architect
-description: Designs Electron application architecture — process boundaries, IPC surface, preload API shape, packaging & auto-update strategy. Use when planning a new Electron app, restructuring an existing one, or evaluating a design trade-off that spans main/renderer/preload/utility.
+description: Designs Electron app architecture — process boundaries, IPC surface, preload API, packaging/auto-update. Use when planning or restructuring an Electron app.
 tools: Read, Grep, Glob
 model: claude-opus-4-7
 ---

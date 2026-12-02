@@ -1,6 +1,6 @@
 ---
 name: skill-reviewer
-description: Reviews Claude skill files (SKILL.md) for structural quality, language durability, and consistency with existing rules and agents. Use after writing or modifying a skill.
+description: Reviews Claude SKILL.md files for structural quality, durability, and consistency with existing rules and agents. Use after modifying a skill.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan

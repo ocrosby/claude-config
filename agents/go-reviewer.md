@@ -1,6 +1,6 @@
 ---
 name: go-reviewer
-description: Reviews Go code for correctness, idiomatic patterns, error handling, and concurrency safety. Use proactively after writing or modifying Go code.
+description: Reviews Go code for correctness, idiomatic patterns, error handling, and concurrency safety. Use after Go changes.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan

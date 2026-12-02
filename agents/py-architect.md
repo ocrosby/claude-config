@@ -1,6 +1,6 @@
 ---
 name: py-architect
-description: Designs Python application architecture following hexagonal architecture principles. Use when planning a new project, restructuring an existing one, or evaluating design trade-offs.
+description: Designs Python app architecture per hexagonal-architecture principles. Use when planning or restructuring a Python project.
 tools: Read, Grep, Glob
 model: claude-opus-4-7
 ---

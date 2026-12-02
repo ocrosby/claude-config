@@ -1,6 +1,6 @@
 ---
 name: nvim-debugger
-description: Diagnoses bugs in Neovim plugins and proposes targeted fixes. Use when encountering errors, unexpected behavior, or test failures in Lua plugin code.
+description: Diagnoses Neovim plugin bugs — errors, unexpected behavior, test failures in Lua. Use after a plugin failure.
 tools: Read, Grep, Glob, Bash
 model: claude-sonnet-4-6
 permissionMode: plan

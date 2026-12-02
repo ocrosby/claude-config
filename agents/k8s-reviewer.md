@@ -1,6 +1,6 @@
 ---
 name: k8s-reviewer
-description: Reviews Kubernetes manifests (Deployment/StatefulSet/Service/ConfigMap/Secret/RBAC/Ingress), kustomize overlays, and Helm chart values for correctness, security, and the Deployment/Service label-selector three-way match. Use when reviewing files under `k8s/`, `manifests/`, `deploy/`, `charts/`, or `kustomize/`.
+description: Reviews Kubernetes manifests, kustomize overlays, and Helm values for correctness, security, and label-selector agreement. Use on `k8s/`, `charts/`, `kustomize/`.
 tools: Read, Grep, Glob
 model: claude-sonnet-4-6
 permissionMode: plan

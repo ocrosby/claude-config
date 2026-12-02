@@ -1,6 +1,6 @@
 ---
 name: tauri-architect
-description: Designs Tauri v2 desktop app architecture — frontend framework choice, IPC command surface, capability/permission scoping, state management, and plugin selection. Use when planning a new Tauri app, adding Tauri to an existing frontend, or restructuring an existing Tauri project.
+description: Designs Tauri v2 app architecture — frontend choice, IPC surface, capabilities, state, plugins. Use when planning or restructuring a Tauri app.
 tools: Read, Grep, Glob
 model: claude-opus-4-7
 ---

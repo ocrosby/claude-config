@@ -1,6 +1,6 @@
 ---
 name: go-debugger
-description: Diagnoses bugs in Go applications and proposes targeted fixes. Use when encountering errors, panics, race conditions, or test failures.
+description: Diagnoses Go bugs — errors, panics, race conditions, test failures. Use after a Go failure.
 tools: Read, Grep, Glob, Bash
 model: claude-sonnet-4-6
 permissionMode: plan

@@ -1,6 +1,6 @@
 ---
 name: k8s-architect
-description: Designs Kubernetes application topology — workload controller choice, Service shape, ConfigMap/Secret split, probe strategy, resource requests/limits, RBAC surface, and namespace layout. Use when planning a new app's manifests, restructuring existing ones, or picking between workload kinds (Deployment vs StatefulSet vs Job etc.).
+description: Designs Kubernetes workload topology — controller kind, Service shape, probes, resources, RBAC. Use when planning or restructuring manifests.
 tools: Read, Grep, Glob
 model: claude-opus-4-7
 ---
