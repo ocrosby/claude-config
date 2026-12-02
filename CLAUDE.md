@@ -180,3 +180,8 @@ Naming disambiguates env when it's not prod: `jenkins-<region>` for prod, `jenki
 # Documentation Preferences
 
 - **Table of contents:** always a horizontal, centered row of links (`<p align="center">` with links separated by ` · `), never a vertical bulleted list. Omit sections readers rarely need to jump to: Overview, Introduction, License (and similar boilerplate). Applies to every README and doc, in every project.
+
+- **Mermaid diagrams: render them, never eyeball them.** Before committing any Mermaid code block, render every block in the change with `npx -y @mermaid-js/mermaid-cli` (`mmdc -p <puppeteer.json> -i x.mmd -o x.svg`, where the config sets `{"args":["--no-sandbox"]}`). Checking `alt`/`loop`/`end` balance is **not** validation — it cannot catch a tokenizer error. Never ship a diagram described as "structurally validated but not rendered"; install the tool instead, it takes about a minute. Do not paste internal architecture into mermaid.live or any hosted renderer to check it.
+  - **No `;` in message or label text** — a semicolon is a *statement separator* in Mermaid. `A->>B: upsert; retain geometry` terminates the statement at the `;`, then the parser reads the remainder plus the next line as one statement and fails with `Expecting 'SOLID_ARROW', … got 'NEWLINE'` pointing at the *following* line. Use a comma. (`|`, `∩`, `→`, `…`, `{}` and `()` in message text are fine.)
+
+**Why:** 2026-12-02, `sun-architecture` PR 88 shipped a sequence diagram that failed to render on GitHub. It had been checked only for `alt`/`loop`/`end` balance, and the gap was reported honestly as "not rendered" rather than closed — which is reporting a known defect instead of fixing it. The fix (PR 89) was three semicolons; finding it took one `mmdc` install.
