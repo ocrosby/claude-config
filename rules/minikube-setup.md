@@ -1,7 +1,15 @@
 ---
 name: minikube-setup
-description: Local-learning Kubernetes environment setup — kubectl and minikube installation, driver choice, resource floors, essential addons, and the macOS-specific access-path quirks (LoadBalancer tunnel, image loading, NodePort). Single source of truth for prerequisite detection.
+description: Local-learning Kubernetes environment setup — kubectl and minikube installation, driver choice, resource floors, essential addons, and the macOS-specific access-path quirks (LoadBalancer tunnel, image loading, NodePort). Single source of truth for prerequisite detection. Read by `/kubernetes` skill on first invocation.
 type: rule
+paths:
+  - "k8s/**"
+  - "manifests/**"
+  - "deploy/**"
+  - "charts/**"
+  - "kustomize/**"
+  - "**/skaffold.yaml"
+  - "**/Tiltfile"
 ---
 
 # Minikube and kubectl Setup
