@@ -37,9 +37,18 @@ SEVERITY_ALIASES = {
     "minor": "minor",
     "consider": "minor",
 }
+# `\W*` after the hashes tolerates decoration the bots put between the heading marker and the
+# severity word -- emoji, bold markers, quotes. A literal `\**` missed "## (warning) Critical Issue".
 HEADING = re.compile(
-    r"^\s*(?:#{1,6}\s*)?\**\s*(critical|must fix|moderate|should fix|minor|consider)\b[^\n]*$",
+    r"^\s*(?:#{1,6}\s*)?\W*(critical|must fix|moderate|should fix|minor|consider)\b[^\n]*$",
     re.IGNORECASE,
+)
+# A finding written as a bold-led paragraph rather than a list item, e.g.
+# "**`path/to/file:61-65`** -- stale comment". Bullets are matched separately.
+BOLD_FINDING = re.compile(r"^\s*\*\*\S")
+# "None", "n/a", "none found" under a severity heading is an empty bucket, not a finding.
+EMPTY_BUCKET = re.compile(
+    r"^\s*\**\s*(none|n/?a|nothing|no findings|none found)\b", re.IGNORECASE
 )
 STATUS_ONLY = re.compile(
     r"encountered an error|is reviewing|in progress|- \[ \]", re.IGNORECASE
@@ -75,8 +84,12 @@ def parse_findings(body: str) -> dict[str, list[str]]:
             continue
         if current is None:
             continue
+        if EMPTY_BUCKET.match(line):
+            continue
         if re.match(r"^\s*[-*]\s+\S", line):
             found[current].append(re.sub(r"^\s*[-*]\s+", "", line).strip())
+        elif BOLD_FINDING.match(line):
+            found[current].append(line.strip())
         elif line.strip() and found[current] and not line.startswith("<!--"):
             found[current][-1] += " " + line.strip()
     return found
