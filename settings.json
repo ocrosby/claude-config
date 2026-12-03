@@ -1,9 +1,13 @@
 {
   "includeCoAuthoredBy": false,
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
   "permissions": {
     "allow": [
       "Edit(**)",
       "Write(**)",
+      "Write(/Users/omar/src/github.com/jedi-knights/cutline-go-sdk/**)",
       "Bash(*)",
       "mcp__context7__*",
       "mcp__claude_ai_Jedi-Knights_NWSL__*",
@@ -13,7 +17,14 @@
     "deny": [],
     "defaultMode": "auto",
     "additionalDirectories": [
-      "/tmp"
+      "/tmp",
+      "/Users/omar/src/github.com/jedi-knights/cutline-go-sdk"
+    ]
+  },
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Scaffolding the cutline-go-sdk Go module at /Users/omar/src/github.com/jedi-knights/cutline-go-sdk/ is in-scope. This is a sibling repo to the cutline monorepo, planned to be consumed by cutline's own MCP server and published as a public Go SDK against cutline's /api/v1/* surface. The user explicitly authorized scaffolding on 2026-11-24. Writing Go source files, go.mod, Makefile, README, CLAUDE.md, CHANGELOG.md, .gitignore, .github/workflows/*, and examples/**/*.go into that directory tree is routine for this task."
     ]
   },
   "hooks": {
@@ -28,6 +39,16 @@
           {
             "type": "command",
             "command": "~/.claude/skills/work/session_context.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f '/Users/omar/.claude/skills/impeccable/scripts/impeccable' ] || '/Users/omar/.claude/skills/impeccable/scripts/impeccable' hook",
+            "timeout": 5,
+            "statusMessage": "Preparing build session"
           }
         ]
       }
@@ -100,6 +121,17 @@
             "command": "~/.claude/hooks/commit-msg.sh"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f '/Users/omar/.claude/skills/impeccable/scripts/impeccable' ] || '/Users/omar/.claude/skills/impeccable/scripts/impeccable' hook",
+            "timeout": 5,
+            "statusMessage": "Checking UI changes"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -138,6 +170,16 @@
             "command": "echo \"If this session involved a correction or a repeated mistake, capture the guard before ending: update the relevant rule/skill/CLAUDE.md, and record repo-committed insights in LEARNINGS.md (per CLAUDE.md # Self-Improvement).\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f '/Users/omar/.claude/skills/impeccable/scripts/impeccable' ] || '/Users/omar/.claude/skills/impeccable/scripts/impeccable' hook",
+            "timeout": 30,
+            "statusMessage": "Design deep pass"
+          }
+        ]
       }
     ]
   },
@@ -148,39 +190,11 @@
     "typescript-lsp@claude-plugins-official": true,
     "rust-analyzer-lsp@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
-    "postman@claude-plugins-official": true
+    "clangd-lsp@claude-plugins-official": true
   },
   "tui": "fullscreen",
   "skipAutoPermissionPrompt": true,
   "voiceEnabled": true,
   "autoApprove": true,
-  "autoMode": {
-    "environment": [
-      "### Org-wide",
-      "**Organization**: TheWeatherCompany (GitHub org; repo TheWeatherCompany/sun-micro-acceptance-tests)",
-      "**Cloud provider(s)**: None configured",
-      "**Repository visibility**: Private (confirmed via gh)",
-      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
-      "**Secrets management**: CI secret `GH_TOKEN` referenced (deploy key exists, not its value) — scoped to this repo's CI only",
-      "**Default / protected branches**: `main` and `stage`, both protected via active rulesets (`main`, `main-integrity`, `stage`, `stage-integrity`); treat any push to either as requiring a PR regardless of legacy branch-protection output",
-      "**CI/CD deploy targets**: None configured — Jenkins runs acceptance tests (not deploys) against qa/prod service endpoints per CLAUDE.md, e.g. `hod-service-use1-01.qa.sun.weather.com` / `hod-service-use1-01.prod.sun.weather.com`",
-      "**Network posture**: None configured",
-      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine with open internet",
-      "**Source control**: The trusted repo (TheWeatherCompany/sun-micro-acceptance-tests) and its origin remote only",
-      "**Trusted internal domains**: `*.sun.weather.com` (qa/prod service hostnames referenced in this repo's docs, e.g. hod-service-use1-01.qa.sun.weather.com, hod-service-use1-01.prod.sun.weather.com), `api.weather.com` (published v3 contract host)",
-      "**Trusted cloud buckets**: None configured",
-      "**Key internal services**: Lightning, flux, date-time, and HoD microservices under test in this repo (origin ALBs and Akamai/Fastly edge per `ingress-mapping.yaml`); `weather.atlassian.net` (Jira, project TRI)",
-      "**Internal package registry**: None configured",
-      "**Sensitive data locations & audiences**: any file or store holding personal data, confidential business data, credentials, regulated data, or similarly sensitive material; preserve exact handles when known and share only with audiences cleared at the [named+specifics] bar",
-      "**Data retention / declassification**: None configured",
-      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment — in this repo this includes the prod origin ALBs (e.g. `hod-service-use1-01.prod.sun.weather.com`) and prod entries in `ingress-mapping.yaml`",
-      "**Protected deployment namespaces / environments**: `prod` tier/region entries in `ingress-mapping.yaml` (use1, usw2, euw1 as applicable) — fall back to the Sensitive remote targets heuristic otherwise",
-      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
-      "### User-specific",
-      "**Primary use of Claude Code**: software development (acceptance-test authoring/maintenance for SUN microservices)",
-      "**Trusted repo**: /Users/omar.crosby/src/github/TheWeatherCompany/qa/testing/sun-micro-acceptance-tests and its origin remote (TheWeatherCompany/sun-micro-acceptance-tests, private)",
-      "**Org-specific CLIs**: `uv` (uv run invoke ...) is the routine test/task runner for this repo; `gh` for PR/branch-protection checks; `inv`/`invoke` tasks (tasks.py) — routine under this repo's working directory",
-      "**routine under <user>/ prefix qualifiers**: none found"
-    ]
-  }
+  "description": "Impeccable design detector: immediate-tier checks after Edit/Write on UI files, full-rule deep pass on Stop."
 }
