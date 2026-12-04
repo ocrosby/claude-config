@@ -4,10 +4,17 @@
 # ///
 """Gate a PR merge on the review bot's current findings.
 
-Reads a PR's comments and reviews with `gh`, takes only each bot's most recent
-completed review (earlier posts are superseded), parses its severity sections
-(Critical / Moderate / Minor, or Must Fix / Should Fix / Consider) and reports
-whether anything is still open.
+Reads a PR's comments and reviews with `gh`, parses the severity sections
+(Critical / Moderate / Minor, or Must Fix / Should Fix / Consider) of every
+post each bot made for the current head, and reports whether anything is
+still open.
+
+Findings and verdict can arrive as separate posts: twc-mercury-reviewer posts
+its findings as an issue comment and its verdict ("Auto-approved: score 7/10")
+as a review body seconds later. Reading only the newest post reads the verdict
+and reports CLEAN over the findings under it, so all of the round's posts are
+unioned. Posts older than the head commit are superseded and ignored — the bot
+re-reviews on every push.
 
 Exit codes
   0  clean: every bot's current review has no findings (or nothing reviews this
@@ -109,6 +116,81 @@ def running_review_checks(rollup: list[dict]) -> list[str]:
             names.append(name)
     return names
 
+def assess(items: list[tuple], last_commit: datetime) -> dict:
+    """Reduce one bot's posts to a state and the findings still open.
+
+    One review round can be spread across several posts. twc-mercury-reviewer
+    posts its findings as an issue comment and its verdict as a review body
+    seconds later, so reading only the newest post reads the verdict
+    ("Auto-approved: score 7/10") and misses every finding under it. Every
+    post from the current round is therefore parsed and the findings unioned.
+
+    "Current round" is everything at or after the last commit: the bot
+    re-reviews on each push, so earlier posts were answered by the commit
+    that followed them and must not be resurrected here.
+
+    Args:
+        items: This bot's `(created_at, post_id, body)` posts, oldest first.
+        last_commit: Commit time of the PR's head.
+
+    Returns:
+        A dict with `state` (none/pending/stale/current), `review_id`,
+        and — when current — `findings` keyed by severity.
+    """
+    assert all(
+        a[0] <= b[0] for a, b in zip(items, items[1:])
+    ), "items must be sorted oldest first"
+
+    completed = [
+        i
+        for i in items
+        if not STATUS_ONLY.search(i[2][:400]) and REVIEW_SHAPE.search(i[2][:600])
+    ]
+    newest = items[-1] if items else None
+    entry: dict = {"review_id": None, "state": "none"}
+
+    if completed:
+        latest_at, latest_id, latest_body = completed[-1]
+        entry.update(review_id=latest_id, created_at=latest_at.isoformat())
+        if latest_at < last_commit:
+            # Stale blocks on its own (exit 3); its findings were answered by
+            # the push that superseded it, so they are not reported.
+            entry["state"] = "stale"
+        else:
+            entry["state"] = "current"
+            round_posts = [i for i in completed if i[0] >= last_commit]
+            findings: dict[str, list[str]] = {
+                "critical": [],
+                "moderate": [],
+                "minor": [],
+            }
+            carrier = None
+            for created, pid, body in round_posts:
+                parsed = parse_findings(body)
+                if any(parsed.values()) and carrier is None:
+                    carrier = pid
+                for sev, items_ in parsed.items():
+                    # Dedupe: the verdict post may restate the comment's list.
+                    findings[sev].extend(
+                        x for x in items_ if x not in findings[sev]
+                    )
+            entry["findings"] = findings
+            entry["round_post_ids"] = [i[1] for i in round_posts]
+            if carrier is not None:
+                entry["review_id"] = carrier
+            entry["clean_marker"] = any(
+                NO_FINDINGS.search(i[2]) for i in round_posts
+            ) and not any(findings.values())
+
+    if (
+        newest is not None
+        and newest is not (completed[-1] if completed else None)
+        and (not completed or newest[0] > completed[-1][0])
+        and STATUS_ONLY.search(newest[2][:400])
+    ):
+        entry["state"] = "pending"
+    return entry
+
 
 def collect(repo: str, pr: int) -> dict:
     head = json.loads(
@@ -141,32 +223,7 @@ def collect(repo: str, pr: int) -> dict:
         bots.setdefault(login, []).append((created, pid, body))
     report = []
     for login, items in bots.items():
-        completed = [
-            i
-            for i in items
-            if not STATUS_ONLY.search(i[2][:400]) and REVIEW_SHAPE.search(i[2][:600])
-        ]
-        newest = items[-1]
-        entry = {"bot": login, "review_id": None, "state": "none"}
-        if completed:
-            created, pid, body = completed[-1]
-            entry.update(review_id=pid, created_at=created.isoformat())
-            entry["findings"] = parse_findings(body)
-            entry["clean_marker"] = bool(NO_FINDINGS.search(body)) and not any(
-                entry["findings"].values()
-            )
-            if created < last_commit:
-                entry["state"] = "stale"
-            else:
-                entry["state"] = "current"
-        if (
-            newest is not (completed[-1] if completed else None)
-            and (not completed or newest[0] > completed[-1][0])
-            and STATUS_ONLY.search(newest[2][:400])
-        ):
-            entry["state"] = "pending"
-        if entry["state"] != "none" or items:
-            report.append(entry)
+        report.append({"bot": login, **assess(items, last_commit)})
     return {
         "pr": pr,
         "head": head["headRefOid"],
