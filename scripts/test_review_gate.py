@@ -113,6 +113,8 @@ def run_gate(
         capture_output=True,
         text=True,
         env=env,
+        # The exit code is the assertion target -- 2 and 3 are expected.
+        check=False,
     )
 
 
@@ -203,7 +205,7 @@ def test_unrelated_check_without_a_status_does_not_block(tmp_path):
 # --- Per-bot reduction (assess) ------------------------------------
 
 sys.path.insert(0, str(Path(__file__).parent))
-import review_gate  # noqa: E402
+import review_gate
 
 COMMIT = datetime.fromisoformat("2026-12-04T10:30:00Z")
 
@@ -231,9 +233,7 @@ The credential-masking design is sound.
 <!-- review-score: 7 -->
 """
 
-APPROVAL_REVIEW = (
-    "✅ Auto-approved: Claude review score 7/10 meets threshold (7/10)."
-)
+APPROVAL_REVIEW = "✅ Auto-approved: Claude review score 7/10 meets threshold (7/10)."
 
 CLEAN_COMMENT = "## Review\n\nNo new issues found in the diff. Looks good.\n"
 

@@ -40,6 +40,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime
+from itertools import pairwise
 
 SEVERITY_ALIASES = {
     "critical": "critical",
@@ -129,6 +130,7 @@ def running_review_checks(rollup: list[dict]) -> list[str]:
             names.append(name)
     return names
 
+
 def assess(items: list[tuple], last_commit: datetime) -> dict:
     """Reduce one bot's posts to a state and the findings still open.
 
@@ -150,9 +152,9 @@ def assess(items: list[tuple], last_commit: datetime) -> dict:
         A dict with `state` (none/pending/stale/current), `review_id`,
         and — when current — `findings` keyed by severity.
     """
-    assert all(
-        a[0] <= b[0] for a, b in zip(items, items[1:])
-    ), "items must be sorted oldest first"
+    assert all(a[0] <= b[0] for a, b in pairwise(items)), (
+        "items must be sorted oldest first"
+    )
 
     completed = [
         i
@@ -163,7 +165,7 @@ def assess(items: list[tuple], last_commit: datetime) -> dict:
     entry: dict = {"review_id": None, "state": "none"}
 
     if completed:
-        latest_at, latest_id, latest_body = completed[-1]
+        latest_at, latest_id, _ = completed[-1]
         entry.update(review_id=latest_id, created_at=latest_at.isoformat())
         if latest_at < last_commit:
             # Stale blocks on its own (exit 3); its findings were answered by
@@ -184,9 +186,7 @@ def assess(items: list[tuple], last_commit: datetime) -> dict:
                     carrier = pid
                 for sev, items_ in parsed.items():
                     # Dedupe: the verdict post may restate the comment's list.
-                    findings[sev].extend(
-                        x for x in items_ if x not in findings[sev]
-                    )
+                    findings[sev].extend(x for x in items_ if x not in findings[sev])
             entry["findings"] = findings
             entry["round_post_ids"] = [i[1] for i in round_posts]
             if carrier is not None:
