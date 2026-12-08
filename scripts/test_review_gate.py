@@ -5,16 +5,20 @@
 # ///
 """Tests for review_gate.py.
 
-Two layers. End to end: each test runs the real review_gate.py as a subprocess
-against a fake `gh` on PATH, and asserts on the process exit code — the thing
-callers actually branch on. `gh` is the system edge (it needs a network and a
-real PR), so it is faked; nothing inside review_gate.py is mocked. The fake
-`gh` emulates `--json` field selection, so a test can tell whether the script
-actually asked GitHub for a field rather than just whether it was available.
+Three layers. End to end: each test runs the real review_gate.py as a
+subprocess against a fake `gh` on PATH, and asserts on the process exit code --
+the thing callers actually branch on. `gh` is the system edge (it needs a
+network and a real PR), so it is faked; nothing inside review_gate.py is
+mocked. The fake `gh` emulates `--json` field selection, so a test can tell
+whether the script actually asked GitHub for a field.
 
 Per-bot reduction: `assess()` is a pure function with a documented contract,
-so the round-boundary and findings-union cases are driven against it directly
-rather than through a dozen subprocess fixtures.
+so the round-boundary and findings-union cases are driven against it directly.
+
+Severity parsing: `parse_findings` is pure too, so each case feeds it a real
+review body -- the shapes the bots actually post -- and asserts on the buckets.
+A false negative is the expensive direction: a missed finding reads as CLEAN
+and the merge proceeds.
 
 Run: scripts/test_review_gate.py
 """
@@ -470,6 +474,110 @@ def test_bold_severity_heading_without_hashes_still_parses():
 **`c.py:3`** — wrong
 """
     assert len(parse_findings(body)["critical"]) == 1
+
+
+# --- Severity parsing: emoji shortcodes, numbered bullets, section
+# --- boundaries (sun-qa-wiremock#66) ---------------------------------
+
+# --- the regression that prompted these tests ----------------------------
+
+
+def test_emoji_decorated_heading_still_opens_the_section() -> None:
+    body = "#### ⚠️ Minor\n\n1. **sed unescaped** (line 237): would break on a slash.\n"
+    assert review_gate.parse_findings(body)["minor"] == [
+        "**sed unescaped** (line 237): would break on a slash."
+    ]
+
+
+def test_shortcode_decorated_heading_still_opens_the_section() -> None:
+    """GitHub renders ":warning:" but the API returns it verbatim.
+
+    A bot that writes the shortcode rather than the glyph hits the same
+    invisible-section bug as the emoji case above.
+    """
+    body = "#### :warning: Minor\n\n1. unescaped sed on line 237.\n"
+    assert review_gate.parse_findings(body)["minor"] == ["unescaped sed on line 237."]
+
+
+def test_numbered_findings_are_counted() -> None:
+    body = "### Must Fix\n\n1. first problem\n2. second problem\n"
+    assert review_gate.parse_findings(body)["critical"] == [
+        "first problem",
+        "second problem",
+    ]
+
+
+def test_a_praise_section_after_findings_is_not_counted() -> None:
+    """A non-severity heading must close the open section.
+
+    Scoping the reset to "## " alone let "#### Strengths" inherit an earlier
+    severity bucket, so compliments were scored as findings.
+    """
+    body = (
+        "#### ⚠️ Minor\n\n1. the one real finding\n\n"
+        "#### ✅ Strengths\n\n1. nice error handling\n2. good fallback\n"
+    )
+    found = review_gate.parse_findings(body)
+    assert found["minor"] == ["the one real finding"]
+    assert total_findings(body) == 1
+
+
+def test_praise_before_findings_is_not_counted() -> None:
+    body = (
+        "#### ✅ Strengths\n\n1. clean migration\n2. clear errors\n\n"
+        "#### ⚠️ Minor\n\n1. the one real finding\n"
+    )
+    assert total_findings(body) == 1
+
+
+# --- shapes that already worked, pinned so the fix did not widen them -----
+
+
+@pytest.mark.parametrize(
+    "heading,bucket",
+    [
+        ("## Critical", "critical"),
+        ("**Must Fix**", "critical"),
+        ("### Moderate", "moderate"),
+        ("#### Should Fix", "moderate"),
+        ("## Minor", "minor"),
+        ("### Consider", "minor"),
+    ],
+)
+def test_severity_aliases_map_to_buckets(heading: str, bucket: str) -> None:
+    found = review_gate.parse_findings(f"{heading}\n\n- a finding\n")
+    assert found[bucket] == ["a finding"]
+
+
+def test_dash_and_star_bullets_both_count() -> None:
+    body = "## Minor\n\n- dash item\n* star item\n"
+    assert total_findings(body) == 2
+
+
+def test_continuation_lines_join_the_preceding_bullet() -> None:
+    body = "## Minor\n\n- first line\n  wrapped onto a second\n"
+    assert review_gate.parse_findings(body)["minor"] == [
+        "first line wrapped onto a second"
+    ]
+
+
+def test_a_clean_review_yields_nothing() -> None:
+    body = (
+        "## Code Review\n\n### Overview\nLooks good to me.\n\n"
+        "No issues found. Nice work.\n"
+    )
+    assert total_findings(body) == 0
+
+
+def test_prose_mentioning_a_severity_word_opens_nothing() -> None:
+    """The word alone must not open a section, or ordinary prose leaks in."""
+    body = "## Summary\n\nNo critical issues were found here.\n\n- just a list item\n"
+    assert total_findings(body) == 0
+
+
+def test_horizontal_rule_closes_the_section() -> None:
+    body = "## Minor\n\n- counted\n\n---\n\n- not counted\n"
+    assert review_gate.parse_findings(body)["minor"] == ["counted"]
 
 
 if __name__ == "__main__":
