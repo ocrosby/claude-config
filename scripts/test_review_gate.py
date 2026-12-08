@@ -113,6 +113,8 @@ def run_gate(
         capture_output=True,
         text=True,
         env=env,
+        # The exit code is the assertion target -- 2 and 3 are expected.
+        check=False,
     )
 
 
@@ -203,7 +205,7 @@ def test_unrelated_check_without_a_status_does_not_block(tmp_path):
 # --- Per-bot reduction (assess) ------------------------------------
 
 sys.path.insert(0, str(Path(__file__).parent))
-import review_gate  # noqa: E402
+import review_gate
 
 COMMIT = datetime.fromisoformat("2026-12-04T10:30:00Z")
 
@@ -231,9 +233,7 @@ The credential-masking design is sound.
 <!-- review-score: 7 -->
 """
 
-APPROVAL_REVIEW = (
-    "✅ Auto-approved: Claude review score 7/10 meets threshold (7/10)."
-)
+APPROVAL_REVIEW = "✅ Auto-approved: Claude review score 7/10 meets threshold (7/10)."
 
 CLEAN_COMMENT = "## Review\n\nNo new issues found in the diff. Looks good.\n"
 
@@ -363,6 +363,113 @@ class TestNotAssessable:
 
         # Assert
         assert entry["state"] == "none"
+
+
+# --- Finding parser (parse_findings) --------------------------------
+#
+# Black-box over the parser alone. A false negative is the expensive
+# direction: a missed finding reads as CLEAN and the merge proceeds. The
+# bodies below are real bot output the parser used to report as clean.
+
+parse_findings = review_gate.parse_findings
+
+
+def total_findings(body: str) -> int:
+    return sum(len(v) for v in parse_findings(body).values())
+
+
+# --- regressions: sun-oapi-acceptance-tests #400, 2026-12-02 -----------------
+# Emoji between the heading marker and the severity word, and the finding
+# written as a bold-led paragraph rather than a list item. Both defeated the
+# parser, which reported CLEAN on a Critical finding.
+EMOJI_HEADING_BOLD_PARAGRAPH = """### Code Review for PR #400
+
+## ⚠️ Critical Issue
+
+**`jenkins/jobs.yaml:61-65`** — Outdated comment contradicts the code change
+
+This comment states "NOT YET CREATED on the controller" but the job now exists.
+
+---
+
+## ✅ Positive Findings
+
+**CLAUDE.md updates are accurate and comprehensive:**
+- Line 95: Correctly clarifies that each controller has its own OAPI view
+"""
+
+
+def test_emoji_decorated_heading_is_recognized():
+    assert "critical" in parse_findings(EMOJI_HEADING_BOLD_PARAGRAPH)
+    assert parse_findings(EMOJI_HEADING_BOLD_PARAGRAPH)["critical"], (
+        "emoji between '##' and 'Critical' must not hide the section"
+    )
+
+
+def test_bold_paragraph_finding_is_counted():
+    critical = parse_findings(EMOJI_HEADING_BOLD_PARAGRAPH)["critical"]
+    assert len(critical) == 1
+    assert "jenkins/jobs.yaml:61-65" in critical[0]
+
+
+def test_positive_findings_section_contributes_nothing():
+    # The bullet under "Positive Findings" is not a severity bucket.
+    assert total_findings(EMOJI_HEADING_BOLD_PARAGRAPH) == 1
+
+
+# --- the clean case must stay clean: #399, same day --------------------------
+CLEAN_REVIEW = """### Code Review: PR #399
+
+#### Summary
+Reviewed the diff across 3 feature files.
+
+#### Findings
+✅ **No issues found.**
+
+**Changes verified:**
+- **Semantic correctness:** K→C updates are correct per PR description
+- **Consistency:** All three temperature products updated uniformly
+"""
+
+
+def test_clean_review_reports_no_findings():
+    assert total_findings(CLEAN_REVIEW) == 0
+
+
+def test_bold_lead_outside_a_severity_section_is_not_a_finding():
+    # "**Changes verified:**" is bold-led but sits under no severity heading.
+    assert parse_findings(CLEAN_REVIEW)["minor"] == []
+
+
+# --- bucket shapes -----------------------------------------------------------
+def test_plain_bullets_still_parse():
+    body = """## Must Fix
+- `a.py:1` broken
+
+## Consider
+- `b.py:2` nicer
+"""
+    found = parse_findings(body)
+    assert len(found["critical"]) == 1
+    assert len(found["minor"]) == 1
+
+
+def test_explicitly_empty_bucket_is_not_a_finding():
+    body = """## Moderate
+None
+
+## Minor
+N/A
+"""
+    assert total_findings(body) == 0
+
+
+def test_bold_severity_heading_without_hashes_still_parses():
+    body = """**Critical**
+
+**`c.py:3`** — wrong
+"""
+    assert len(parse_findings(body)["critical"]) == 1
 
 
 if __name__ == "__main__":

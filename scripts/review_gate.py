@@ -40,6 +40,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime
+from itertools import pairwise
 
 SEVERITY_ALIASES = {
     "critical": "critical",
@@ -49,9 +50,18 @@ SEVERITY_ALIASES = {
     "minor": "minor",
     "consider": "minor",
 }
+# `\W*` after the hashes tolerates decoration the bots put between the heading marker and the
+# severity word -- emoji, bold markers, quotes. A literal `\**` missed "## (warning) Critical Issue".
 HEADING = re.compile(
-    r"^\s*(?:#{1,6}\s*)?\**\s*(critical|must fix|moderate|should fix|minor|consider)\b[^\n]*$",
+    r"^\s*(?:#{1,6}\s*)?\W*(critical|must fix|moderate|should fix|minor|consider)\b[^\n]*$",
     re.IGNORECASE,
+)
+# A finding written as a bold-led paragraph rather than a list item, e.g.
+# "**`path/to/file:61-65`** -- stale comment". Bullets are matched separately.
+BOLD_FINDING = re.compile(r"^\s*\*\*\S")
+# "None", "n/a", "none found" under a severity heading is an empty bucket, not a finding.
+EMPTY_BUCKET = re.compile(
+    r"^\s*\**\s*(none|n/?a|nothing|no findings|none found)\b", re.IGNORECASE
 )
 STATUS_ONLY = re.compile(
     r"encountered an error|is reviewing|in progress|- \[ \]", re.IGNORECASE
@@ -92,8 +102,12 @@ def parse_findings(body: str) -> dict[str, list[str]]:
             continue
         if current is None:
             continue
+        if EMPTY_BUCKET.match(line):
+            continue
         if re.match(r"^\s*[-*]\s+\S", line):
             found[current].append(re.sub(r"^\s*[-*]\s+", "", line).strip())
+        elif BOLD_FINDING.match(line):
+            found[current].append(line.strip())
         elif line.strip() and found[current] and not line.startswith("<!--"):
             found[current][-1] += " " + line.strip()
     return found
@@ -116,6 +130,7 @@ def running_review_checks(rollup: list[dict]) -> list[str]:
             names.append(name)
     return names
 
+
 def assess(items: list[tuple], last_commit: datetime) -> dict:
     """Reduce one bot's posts to a state and the findings still open.
 
@@ -137,9 +152,9 @@ def assess(items: list[tuple], last_commit: datetime) -> dict:
         A dict with `state` (none/pending/stale/current), `review_id`,
         and — when current — `findings` keyed by severity.
     """
-    assert all(
-        a[0] <= b[0] for a, b in zip(items, items[1:])
-    ), "items must be sorted oldest first"
+    assert all(a[0] <= b[0] for a, b in pairwise(items)), (
+        "items must be sorted oldest first"
+    )
 
     completed = [
         i
@@ -150,7 +165,7 @@ def assess(items: list[tuple], last_commit: datetime) -> dict:
     entry: dict = {"review_id": None, "state": "none"}
 
     if completed:
-        latest_at, latest_id, latest_body = completed[-1]
+        latest_at, latest_id, _ = completed[-1]
         entry.update(review_id=latest_id, created_at=latest_at.isoformat())
         if latest_at < last_commit:
             # Stale blocks on its own (exit 3); its findings were answered by
@@ -171,9 +186,7 @@ def assess(items: list[tuple], last_commit: datetime) -> dict:
                     carrier = pid
                 for sev, items_ in parsed.items():
                     # Dedupe: the verdict post may restate the comment's list.
-                    findings[sev].extend(
-                        x for x in items_ if x not in findings[sev]
-                    )
+                    findings[sev].extend(x for x in items_ if x not in findings[sev])
             entry["findings"] = findings
             entry["round_post_ids"] = [i[1] for i in round_posts]
             if carrier is not None:
