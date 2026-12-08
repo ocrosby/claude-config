@@ -10,10 +10,15 @@ completed review (earlier posts are superseded), parses its severity sections
 whether anything is still open.
 
 Exit codes
-  0  clean: every bot's current review has no findings (or no bot reviewed)
+  0  clean: every bot's current review has no findings (or nothing reviews this
+     repo at all -- no review check and no bot post)
   2  open findings: at least one bullet under a severity section
   3  cannot assess: a review is still running, errored, or older than the last
      commit (the bot re-reviews on every push; wait for it)
+
+A review check that is still queued or in progress is exit 3 even when the bot
+has posted nothing yet, and even when an earlier post looks clean -- "not
+reviewed yet" must never read as "reviewed, nothing found".
 
 Never decide to merge on exit 2 or 3. Fix the finding (a new commit triggers a
 fresh review) or get the user's explicit decision to decline it, and reply on
@@ -48,6 +53,11 @@ NO_FINDINGS = re.compile(
     r"looks good|no issues found|no new issues|all prior findings", re.IGNORECASE
 )
 REVIEW_SHAPE = re.compile(r"review|issues|looks good", re.IGNORECASE)
+# A rollup entry whose name/context looks like the review bot's own check. Only
+# these gate; an unrelated slow check (Checkmarx, a deploy) must not block.
+REVIEW_CHECK = re.compile(r"review", re.IGNORECASE)
+# CheckRun.status / StatusContext.state values that mean "no verdict yet".
+RUNNING = {"QUEUED", "IN_PROGRESS", "WAITING", "REQUESTED", "PENDING", "EXPECTED"}
 
 
 def gh(*args: str) -> str:
@@ -82,9 +92,35 @@ def parse_findings(body: str) -> dict[str, list[str]]:
     return found
 
 
+def running_review_checks(rollup: list[dict]) -> list[str]:
+    """Names of review checks on the head that have not reported a verdict.
+
+    A check run reports `status`; a legacy status context reports `state`. An
+    entry with neither (Checkmarx posts name-only) has not started and is only
+    held against the PR when its name says it is the review.
+    """
+    names = []
+    for entry in rollup or []:
+        name = entry.get("name") or entry.get("context") or ""
+        if not REVIEW_CHECK.search(name):
+            continue
+        state = (entry.get("status") or entry.get("state") or "").upper()
+        if state in RUNNING or not state:
+            names.append(name)
+    return names
+
+
 def collect(repo: str, pr: int) -> dict:
     head = json.loads(
-        gh("pr", "view", str(pr), "--repo", repo, "--json", "headRefOid,commits,state")
+        gh(
+            "pr",
+            "view",
+            str(pr),
+            "--repo",
+            repo,
+            "--json",
+            "headRefOid,commits,state,statusCheckRollup",
+        )
     )
     last_commit = max(ts(c["committedDate"]) for c in head["commits"])
     comments = json.loads(gh("api", "--paginate", f"repos/{repo}/issues/{pr}/comments"))
@@ -135,11 +171,17 @@ def collect(repo: str, pr: int) -> dict:
         "pr": pr,
         "head": head["headRefOid"],
         "last_commit": last_commit.isoformat(),
+        "running_checks": running_review_checks(head.get("statusCheckRollup", [])),
         "bots": report,
     }
 
 
 def verdict(data: dict) -> tuple[int, str]:
+    # Checked before anything else: while the review check is in flight there is
+    # no verdict to read, whatever the bot has or has not posted so far.
+    running = data.get("running_checks", [])
+    if running:
+        return 3, f"review check still running: {', '.join(running)}"
     reviewers = [b for b in data["bots"] if b["state"] != "none"]
     if not reviewers:
         return 0, "no bot review found (nothing to gate)"
