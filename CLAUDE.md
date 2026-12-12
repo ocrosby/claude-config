@@ -95,6 +95,12 @@ One PR = one `type(scope)` pair. If the description contains "and", split the co
 
 **Before pushing:** `git fetch origin <integration-branch>` and rebase if branch's changed files also changed there.
 
+**Run the repo's own lint/format check locally before every `git commit`, and gate the commit on its exit code as a separate command.** Never make the check a non-final element of an `&&`/`;` list under `set -e` — `set -e` does *not* abort on a failing non-final command in an `&&` list, so `set -e; ruff format --check . && git commit -m ...` commits anyway when the check fails. Correct shape: run the check, test `$?`, stop on failure, then commit. In a repo whose CI runs a format check, also install a `core.hooksPath` pre-commit hook running that same check against staged files, so the rule is enforced rather than remembered.
+
+**Verify a check's status by branch or PR head SHA — never by matching a SHA prefix.** Use `gh pr view <N> --json headRefOid,statusCheckRollup` or `gh run list --branch <branch>`. A `gh run list | grep <prefix>` can match a run from a *different* branch that shares the prefix, or an older run on a commit the branch no longer points at. When a checkout may be shared with another session, also confirm `git branch --show-current` immediately before `git commit` — HEAD can move between your commands.
+
+**Why:** 2026-12-04, `sun-placeid-python-tools`. A commit went out unformatted because the `ruff format --check` gate was the non-final half of an `&&` chain and never aborted it. PR #4 was then merged on a "green" report that actually came from a parallel branch's run, matched by SHA prefix rather than by PR head, and `main` went red on `ruff format --check`.
+
 **Before pushing to any protected branch (main/master/etc.):** check **both** legacy branch protection **and** rulesets — separate GitHub features; a 404 from one is not proof of "unprotected."
 
 ```bash
