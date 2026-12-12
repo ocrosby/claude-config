@@ -8,7 +8,8 @@
       "mcp__context7__*",
       "mcp__claude_ai_Jedi-Knights_NWSL__*",
       "WebFetch",
-      "Skill(update-config)"
+      "Skill(update-config)",
+      "mcp__jsonplaceholder"
     ],
     "deny": [],
     "defaultMode": "auto",
@@ -16,6 +17,7 @@
       "/tmp"
     ]
   },
+  "model": "claude-opus-5",
   "hooks": {
     "SessionStart": [
       {
@@ -28,6 +30,16 @@
           {
             "type": "command",
             "command": "~/.claude/skills/work/session_context.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f '/Users/omar.crosby/.claude/skills/impeccable/scripts/impeccable' ] || '/Users/omar.crosby/.claude/skills/impeccable/scripts/impeccable' hook",
+            "timeout": 5,
+            "statusMessage": "Preparing build session"
           }
         ]
       }
@@ -100,6 +112,17 @@
             "command": "~/.claude/hooks/commit-msg.sh"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f '/Users/omar.crosby/.claude/skills/impeccable/scripts/impeccable' ] || '/Users/omar.crosby/.claude/skills/impeccable/scripts/impeccable' hook",
+            "timeout": 5,
+            "statusMessage": "Checking UI changes"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -138,6 +161,16 @@
             "command": "echo \"If this session involved a correction or a repeated mistake, capture the guard before ending: update the relevant rule/skill/CLAUDE.md, and record repo-committed insights in LEARNINGS.md (per CLAUDE.md # Self-Improvement).\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f '/Users/omar.crosby/.claude/skills/impeccable/scripts/impeccable' ] || '/Users/omar.crosby/.claude/skills/impeccable/scripts/impeccable' hook",
+            "timeout": 30,
+            "statusMessage": "Design deep pass"
+          }
+        ]
       }
     ]
   },
@@ -147,13 +180,11 @@
     "pyright-lsp@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
     "rust-analyzer-lsp@claude-plugins-official": true,
-    "frontend-design@claude-plugins-official": true,
-    "postman@claude-plugins-official": true
+    "postman@claude-plugins-official": false
   },
   "tui": "fullscreen",
+  "switchModelsOnFlag": true,
   "skipAutoPermissionPrompt": true,
-  "voiceEnabled": true,
-  "autoApprove": true,
   "autoMode": {
     "environment": [
       "### Org-wide",
@@ -182,5 +213,8 @@
       "**Org-specific CLIs**: `uv` (uv run invoke ...) is the routine test/task runner for this repo; `gh` for PR/branch-protection checks; `inv`/`invoke` tasks (tasks.py) — routine under this repo's working directory",
       "**routine under <user>/ prefix qualifiers**: none found"
     ]
-  }
+  },
+  "voiceEnabled": true,
+  "autoApprove": true,
+  "description": "Impeccable design detector: immediate-tier checks after Edit/Write on UI files, full-rule deep pass on Stop."
 }
