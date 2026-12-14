@@ -49,6 +49,11 @@
           {
             "type": "command",
             "if": "Bash(git commit *)",
+            "command": "~/.claude/hooks/skip-ci-guard.sh"
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
             "command": "~/.claude/hooks/ruff-format-gate.sh"
           },
           {
@@ -60,6 +65,11 @@
             "type": "command",
             "if": "Bash(git push *)",
             "command": "~/.claude/hooks/conflict-check.sh"
+          },
+          {
+            "type": "command",
+            "if": "Bash(gh pr merge *)",
+            "command": "~/.claude/hooks/skip-ci-guard.sh"
           }
         ]
       },
