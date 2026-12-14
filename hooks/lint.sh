@@ -210,8 +210,21 @@ case "${FILE##*.}" in
       done
     fi
 
-    # 3. Globally-installed golangci-lint. Used when the repo has not opted into
-    # a pinned version via go.mod tool directive or Taskfile.
+    # 3. Repo-defined `make lint` — same contract as `task lint`, for repos that
+    # use a Makefile instead of go-task. `make -n lint` (dry run) succeeds only
+    # when make resolves a lint target, so it honours GNUmakefile/makefile/
+    # Makefile precedence and included makefiles without grepping for one.
+    if command -v make &>/dev/null && make -C "$MODULE_ROOT" -n lint &>/dev/null; then
+      if ! LINT_OUT=$(make -C "$MODULE_ROOT" --no-print-directory lint 2>&1); then
+        echo "$HOOK make lint: issue(s) in $MODULE_ROOT (no auto-fix — repo-defined target):" >&2
+        echo "$LINT_OUT" >&2
+        exit 2
+      fi
+      exit 0
+    fi
+
+    # 4. Globally-installed golangci-lint. Used when the repo has not opted into
+    # a pinned version via go.mod tool directive, Taskfile, or Makefile.
     if command -v golangci-lint &>/dev/null; then
       # Fail if local golangci-lint version is incompatible with the module's Go
       # version. Do NOT fall back to go vet — it misses godot, goimports, gocyclo
@@ -231,7 +244,7 @@ case "${FILE##*.}" in
           echo "       Commit the updated go.mod/go.sum; the hook will use 'go tool' next time." >&2
           echo "  b) Rebuild your global binary against the current Go SDK:" >&2
           echo "       go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest" >&2
-          echo "  c) Add a 'lint' task to Taskfile.yml — the hook will run 'task lint' instead." >&2
+          echo "  c) Add a 'lint' task to Taskfile.yml or a 'lint' target to the Makefile — the hook will run 'task lint' or 'make lint' instead." >&2
           exit 2
         fi
       fi
