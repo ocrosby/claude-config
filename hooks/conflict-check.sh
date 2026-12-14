@@ -13,21 +13,18 @@ set -uo pipefail
 
 INPUT=$(cat)
 
-# Extract command via bash regex; skip if absent (no jq subprocess cost).
-if [[ "$INPUT" =~ \"command\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then
-  COMMAND="${BASH_REMATCH[1]}"
-else
-  exit 0
-fi
+COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
 
 # Only relevant for git push
 [[ "$COMMAND" != *"git push"* ]] && exit 0
 
-# protect-main.sh handles the main/master case; skip here
-BRANCH=$(cd "${CLAUDE_PROJECT_DIR:-.}" && git branch --show-current 2>/dev/null)
-[[ "$BRANCH" == "main" || "$BRANCH" == "master" ]] && exit 0
+# shellcheck source=lib/target-dir.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/target-dir.sh" || exit 0
+cd "$(resolve_target_dir "$INPUT")" || exit 0
 
-cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+# protect-main.sh handles the main/master case; skip here
+BRANCH=$(git branch --show-current 2>/dev/null)
+[[ "$BRANCH" == "main" || "$BRANCH" == "master" ]] && exit 0
 
 # Rate-limit fetch: skip if origin/main was updated within the last N seconds.
 # 300s (5m) is a reasonable freshness ceiling — long enough to make fetching

@@ -13,7 +13,7 @@ Use a hook when you need **guaranteed enforcement**, not just guidance. Rules an
 | You need to inject context Claude can't observe itself | The check only matters some of the time |
 | You want to block a dangerous action before it executes | The behavior involves judgment or nuance |
 
-Hooks remind, warn, or block — but Claude still sees their output and can respond to it. A hook that exits non-zero shows a warning; exit 2 hard-blocks the action.
+Hooks remind, warn, or block — but Claude still sees their output and can respond to it. Exit 2 hard-blocks a `PreToolUse` action and feeds stderr back to Claude; `PostToolUse` cannot undo the action, but exit 2 still delivers stderr to Claude. Any other non-zero exit is non-blocking and does not reach Claude, so a hook meant to block or warn Claude must use exit 2. Matchers match tool names only: use `"matcher": "Bash"` with `"if": "Bash(git commit *)"`, not `"matcher": "Bash(git commit:*)"`, which never fires.
 
 ## Hook event types
 
@@ -37,12 +37,12 @@ Hooks remind, warn, or block — but Claude still sees their output and can resp
 
 | Hook | Event | Matcher | Purpose |
 |---|---|---|---|
-| `protect-main.sh` | PreToolUse | `Bash(git commit:*)`, `Bash(git push:*)` | Blocks direct commits and pushes to `main`/`master` |
-| `conflict-check.sh` | PreToolUse | `Bash(git push:*)` | Warns when branch files overlap with `origin/main` changes — suggests rebase before push |
+| `protect-main.sh` | PreToolUse | `Bash` + `if`: `Bash(git commit *)`, `Bash(git push *)` | Blocks direct commits and pushes to `main`/`master` |
+| `conflict-check.sh` | PreToolUse | `Bash` + `if`: `Bash(git push *)` | Warns when branch files overlap with `origin/main` changes — suggests rebase before push |
 | `tdd-remind.sh` | PreToolUse | `Edit\|Write` | Reminds Claude to follow the TDD red-green-refactor cycle before editing code files |
 | `sensitive-file-warn.sh` | PreToolUse | `Read` | Warns before reading `.env`, credentials, or key files so Claude avoids echoing secrets |
 | `lint.sh` | PostToolUse | `Edit\|Write` | Runs the appropriate linter (ruff, golangci-lint, luacheck) after every file edit |
-| `commit-msg.sh` | PostToolUse | `Bash(git commit:*)` | Validates that commit messages follow Conventional Commits format |
+| `commit-msg.sh` | PostToolUse | `Bash` + `if`: `Bash(git commit *)` | Validates that commit messages follow Conventional Commits format |
 | `secret-scan.sh` | UserPromptSubmit | _(all prompts)_ | Scans user prompts for credential patterns and hard-blocks (exit 2) if found |
 | `pre-compact.sh` | PreCompact | _(all)_ | Injects current repo state into the compaction summary to preserve context |
 | `session-stop.sh` | Stop | _(all)_ | Appends a turn-end marker to `hook-debug.log` for session boundary correlation |
@@ -63,7 +63,7 @@ set -uo pipefail
 INPUT=$(cat)
 # Parse what you need from $INPUT using jq
 
-# Exit 0 to allow, non-zero to warn, 2 to hard-block
+# Exit 0 to allow, 2 to hard-block and send stderr to Claude
 exit 0
 ```
 

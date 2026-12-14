@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # PostToolUse hook: validates conventional commit message format after git commit
-# Exit non-zero shows a warning to Claude, who can then amend the commit
+# Exit 2 feeds stderr back to Claude, who can then amend the commit. The commit
+# has already happened, so this warns rather than blocks. Any other non-zero
+# exit never reaches Claude — do not use it.
 #
 # After stowing, make executable: chmod +x ~/.claude/hooks/commit-msg.sh
 set -uo pipefail
+
+# Claude Code only reads stderr on exit 2, so route every message there.
+exec 1>&2
 
 INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
@@ -25,7 +30,9 @@ fi
 echo "$(date -u +%FT%TZ) [hook: commit-msg] validating commit message" >> "$LOG"
 
 # Get the actual subject line from the most recent commit
-SUBJECT=$(cd "${CLAUDE_PROJECT_DIR:-.}" && git log -1 --pretty=%s 2>/dev/null)
+# shellcheck source=lib/target-dir.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/target-dir.sh" || exit 0
+SUBJECT=$(git -C "$(resolve_target_dir "$INPUT")" log -1 --pretty=%s 2>/dev/null)
 [[ -z "$SUBJECT" ]] && exit 0
 
 # Conventional commits pattern: type(optional-scope)[!]: description
@@ -41,7 +48,7 @@ if ! echo "$SUBJECT" | grep -qE "$PATTERN"; then
   echo "  Example:  feat(auth): add JWT token refresh"
   echo ""
   echo "  Fix with: git commit --amend -m \"<corrected message>\""
-  exit 1
+  exit 2
 fi
 
 # Check subject line length
@@ -51,7 +58,7 @@ if [[ ${#SUBJECT} -gt 72 ]]; then
   echo ""
   echo "  Shorten the subject and move details to the commit body."
   echo "  Fix with: git commit --amend"
-  exit 1
+  exit 2
 fi
 
 exit 0

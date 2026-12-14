@@ -1,39 +1,52 @@
 #!/usr/bin/env bash
 # PreToolUse hook: blocks direct commits to main/master and pushes to any
 # branch GitHub branch protection covers.
-# Exit non-zero aborts the git command before it executes.
+# Exit 2 aborts the git command before it executes and feeds stderr back to
+# Claude. Any other non-zero exit is non-blocking in Claude Code — do not use it.
 #
 # After stowing, make executable: chmod +x ~/.claude/hooks/protect-main.sh
 set -uo pipefail
 
+# Claude Code only reads stderr on exit 2, so route every message there.
+exec 1>&2
+
 INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
 
-# A command commonly looks like `cd <other-repo> && git ...` when the git
-# operation targets a repo other than the session's project dir (e.g. this
-# session's cwd is ~/.claude but the git commands run against a sibling repo).
-# Resolve the actual target dir instead of trusting CLAUDE_PROJECT_DIR blindly
-# — otherwise branch checks silently run against the wrong repo and never fire.
-TARGET_DIR="${CLAUDE_PROJECT_DIR:-.}"
-if [[ "$COMMAND" =~ ^cd[[:space:]]+([^&]+)\&\& ]]; then
-  CD_PATH="${BASH_REMATCH[1]}"
-  CD_PATH="${CD_PATH%\"}"; CD_PATH="${CD_PATH#\"}"
-  CD_PATH="${CD_PATH%\'}"; CD_PATH="${CD_PATH#\'}"
-  CD_PATH="$(echo -n "$CD_PATH" | sed -e 's/[[:space:]]*$//')"
-  [[ -d "$CD_PATH" ]] && TARGET_DIR="$CD_PATH"
-fi
+# Fail closed: this hook is the guard, so a broken install must not disable it.
+# shellcheck source=lib/target-dir.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/target-dir.sh" || {
+  echo "[hook: protect-main] ERROR: could not load lib/target-dir.sh."
+  exit 2
+}
+
+# True when an authorized bypass is set in the hook's environment, or as a
+# prefix on the git command itself. The prefix form (`ALLOW_X=1 git ...`) only
+# reaches git's environment, never this hook's, so it must be read from the
+# command text. Anchored to a command boundary so a commit message mentioning
+# the variable does not count. This guards against mistakes; the human check on
+# the prefix form is the `permissions.ask` rule for it in settings.json.
+has_bypass() {
+  local name="$1"
+  [[ -n "${!name:-}" ]] && return 0
+  local re="(^|[;&|"$'\n'"])[[:space:]]*${name}=1[[:space:]]+git[[:space:]]"
+  [[ "$COMMAND" =~ $re ]]
+}
+
+TARGET_DIR=$(resolve_target_dir "$INPUT")
 
 # Check for direct commits to main/master
-if [[ "$COMMAND" == *"git commit"* ]]; then
-  # ALLOW_MAIN_COMMIT=1 is set by /ship -m and /ship -p for authorized direct-main commits
-  [[ -n "${ALLOW_MAIN_COMMIT:-}" ]] && exit 0
+# ALLOW_MAIN_COMMIT=1 is set by /ship -m and /ship -p for authorized direct-main
+# commits. It skips only this check, so a compound command still gets the push
+# checks below.
+if [[ "$COMMAND" == *"git commit"* ]] && ! has_bypass ALLOW_MAIN_COMMIT; then
   BRANCH=$(git -C "$TARGET_DIR" branch --show-current 2>/dev/null)
   if [[ "$BRANCH" == "main" || "$BRANCH" == "master" ]]; then
     echo "[hook: protect-main] ERROR: Direct commit to '$BRANCH' is not allowed."
     echo ""
     echo "  Use /ship -m to commit directly to main, or create a feature branch:"
     echo "    git checkout -b feature/<name>"
-    exit 1
+    exit 2
   fi
 fi
 
@@ -44,7 +57,7 @@ if [[ "$COMMAND" == *"git push"* ]] && ([[ "$COMMAND" == *"--force"* ]] || [[ "$
     echo ""
     echo "  Force-pushing to main/master can overwrite history and break other contributors."
     echo "  If you need to update the remote, use: git push --force-with-lease"
-    exit 1
+    exit 2
   fi
 fi
 
@@ -57,7 +70,7 @@ fi
 # since this is a safety net, not the sole guard.
 if [[ "$COMMAND" == *"git push"* ]] && [[ "$COMMAND" != *"--force"* ]] && [[ "$COMMAND" != *" -f "* ]] && [[ "$COMMAND" != *" -f" ]]; then
   # ALLOW_PROTECTED_PUSH=1 is the explicit escape valve for a genuinely authorized bypass
-  if [[ -z "${ALLOW_PROTECTED_PUSH:-}" ]]; then
+  if ! has_bypass ALLOW_PROTECTED_PUSH; then
     PUSH_BRANCH=""
     if [[ "$COMMAND" =~ git[[:space:]]+push[[:space:]]+[A-Za-z0-9_.-]+[[:space:]]+([A-Za-z0-9_./-]+) ]]; then
       PUSH_BRANCH="${BASH_REMATCH[1]##*:}"
@@ -76,7 +89,7 @@ if [[ "$COMMAND" == *"git push"* ]] && [[ "$COMMAND" != *"--force"* ]] && [[ "$C
         echo "    gh pr create"
         echo ""
         echo "  If this push is genuinely authorized to bypass this rule, set ALLOW_PROTECTED_PUSH=1."
-        exit 1
+        exit 2
       fi
     fi
   fi
