@@ -116,6 +116,10 @@ Print the ordered list as `#<N> <title> (<headRefName>)` and the resolved option
 
 5. **Bring the next PR up to date.** No longer needed — step 3 handles the up-to-date requirement inline for each PR via `--auto` (server-side) or the bounded-poll fallback. Removed to eliminate the "stop and wait for the user to re-invoke" cycle that used to fire once per PR in a batch.
 
+## Stacked PRs
+
+Before merging a PR, check whether another open PR uses its branch as a base (`gh pr list --base <headRefName>`). If one does, retarget that PR to `main` **before** the merge deletes the branch, because deleting a base branch can close the PR stacked on it, and a closed PR's base cannot be changed. With a squash merge, the retargeted PR will usually conflict or carry the old commit, so cherry-pick its own commits onto a fresh branch rather than force-pushing.
+
 ## Stop semantics
 
 On the first draft / conflict / BLOCKED / red-check PR, stop the whole run — do not skip ahead to later PRs, because a queue is usually ordered for a reason (a later PR may depend on an earlier one). Report exactly which PRs merged and which remain untouched.
