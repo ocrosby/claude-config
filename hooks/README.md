@@ -38,6 +38,7 @@ Hooks remind, warn, or block — but Claude still sees their output and can resp
 | Hook | Event | Matcher | Purpose |
 |---|---|---|---|
 | `protect-main.sh` | PreToolUse | `Bash` + `if`: `Bash(git commit *)`, `Bash(git push *)` | Blocks direct commits and pushes to `main`/`master` |
+| `skip-ci-guard.sh` | PreToolUse | `Bash` + `if`: `Bash(git commit *)`, `Bash(gh pr merge *)` | Blocks a commit or merge message containing a GitHub CI-skip marker, which skips CI even when only mentioned |
 | `conflict-check.sh` | PreToolUse | `Bash` + `if`: `Bash(git push *)` | Warns when branch files overlap with `origin/main` changes — suggests rebase before push |
 | `tdd-remind.sh` | PreToolUse | `Edit\|Write` | Reminds Claude to follow the TDD red-green-refactor cycle before editing code files |
 | `sensitive-file-warn.sh` | PreToolUse | `Read` | Warns before reading `.env`, credentials, or key files so Claude avoids echoing secrets |

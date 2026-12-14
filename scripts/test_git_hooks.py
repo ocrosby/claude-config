@@ -3,7 +3,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["pytest>=8"]
 # ///
-"""Tests for the git hooks: protect-main, commit-msg, and conflict-check.
+"""Tests for the git hooks: protect-main, commit-msg, conflict-check, and
+skip-ci-guard.
 
 Black-box: each test builds real git repos, feeds a hook the JSON Claude Code
 sends on stdin, and asserts on the exit code and output. `gh` is stubbed because
@@ -221,6 +222,56 @@ def test_conflict_check_warns_for_repo_at_cwd(env, tmp_path, not_a_repo):
 def test_conflict_check_silent_without_repo(env, not_a_repo):
     result = run_hook("conflict-check.sh", env, "git push", not_a_repo, not_a_repo)
     assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git commit -m 'ci: fix the build [skip ci]'",
+        'git commit -m "chore: bump" -m "[CI SKIP]"',
+        "git commit -m 'docs: typo [no ci]'",
+        "git commit -m 'ci: x [skip actions]'",
+        "git commit -m 'ci: x [actions skip]'",
+        "git commit -m \"$(cat <<'MSG'\nci: x\n\nskip-checks: true\nMSG\n)\"",
+        "gh pr merge 5 --squash --subject 'ci: x' --body 'notes [skip ci]'",
+    ],
+)
+def test_skip_ci_guard_blocks_marker_in_command(env, feature_repo, not_a_repo, command):
+    result = run_hook("skip-ci-guard.sh", env, command, feature_repo, not_a_repo)
+    assert result.returncode == 2
+    assert "skips CI" in result.stderr
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git commit -m 'ci: skip the release step when ci is green'",
+        "git commit -m 'docs: explain skip-checks'",
+        "gh pr merge 5 --squash --delete-branch",
+    ],
+)
+def test_skip_ci_guard_allows_clean_messages(env, feature_repo, not_a_repo, command):
+    assert (
+        run_hook("skip-ci-guard.sh", env, command, feature_repo, not_a_repo).returncode
+        == 0
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "want"),
+    [("ci: x\n\n[skip ci]\n", 2), ("ci: x\n\nplain body\n", 0)],
+)
+@pytest.mark.parametrize("flag", ["-F {}", "--file={}", "--file {}"])
+def test_skip_ci_guard_reads_message_file(
+    env, feature_repo, not_a_repo, body, want, flag
+):
+    (feature_repo / "msg.txt").write_text(body, encoding="utf-8")
+    command = f"cd {feature_repo} && git commit {flag.format('msg.txt')}"
+    assert (
+        run_hook("skip-ci-guard.sh", env, command, not_a_repo, not_a_repo).returncode
+        == want
+    )
 
 
 if __name__ == "__main__":
