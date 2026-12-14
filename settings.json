@@ -5,10 +5,15 @@
       "Edit(**)",
       "Write(**)",
       "Bash(*)",
+      "Bash(git *)",
       "mcp__context7__*",
       "mcp__claude_ai_Jedi-Knights_NWSL__*",
       "WebFetch",
       "Skill(update-config)"
+    ],
+    "ask": [
+      "Bash(ALLOW_MAIN_COMMIT=1 git commit *)",
+      "Bash(ALLOW_PROTECTED_PUSH=1 git push *)"
     ],
     "deny": [],
     "defaultMode": "auto",
@@ -34,27 +39,26 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash(git commit:*)",
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(git commit *)",
             "command": "~/.claude/hooks/protect-main.sh"
           },
           {
             "type": "command",
+            "if": "Bash(git commit *)",
             "command": "~/.claude/hooks/ruff-format-gate.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash(git push:*)",
-        "hooks": [
+          },
           {
             "type": "command",
+            "if": "Bash(git push *)",
             "command": "~/.claude/hooks/protect-main.sh"
           },
           {
             "type": "command",
+            "if": "Bash(git push *)",
             "command": "~/.claude/hooks/conflict-check.sh"
           }
         ]
@@ -93,10 +97,11 @@
         ]
       },
       {
-        "matcher": "Bash(git commit:*)",
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(git commit *)",
             "command": "~/.claude/hooks/commit-msg.sh"
           }
         ]
