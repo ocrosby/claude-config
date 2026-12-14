@@ -150,7 +150,7 @@ go test -cover ./...             # with coverage
 A hang should fail in seconds, not stall the session. Treat these as mandatory whenever the code under test loops, searches, schedules, retries, or waits — and always for exploratory runs (mutants, probes, repros), which are the runs most likely to hang.
 
 - **`go test`**: pass `-timeout` (e.g. `go test -timeout 60s ./...`). The default is 10 minutes, so a hung test burns 10 minutes before reporting anything.
-- **`go run` probes**: there is no timeout flag, and macOS has no `timeout(1)`. Wrap the command: `perl -e 'alarm 60; exec @ARGV' go run ./probe`.
+- **`go run` probes and other long-running commands**: there is no timeout flag, and macOS has no `timeout(1)`. Wrap the command: `~/.claude/scripts/with-timeout.sh 60 go run ./probe`. It kills the command's whole process group and exits 124 on timeout. Do not use `perl -e 'alarm N; exec @ARGV'`: Go programs ignore SIGALRM, and `go run` starts the binary as a child process, so a hung probe keeps running.
 - **Inside a test**: when the call under test could loop forever (a search, a scheduler's `Next`, a retry loop, a daemon that should have returned an error), run it in a goroutine and `select` on `time.After(limit)`, so a regression fails with `t.Fatalf` instead of blocking. Pair it with `t.Cleanup` that stops any background work a failed test leaves running.
 
 **Why:** 2026-12-14 (astromech), two unbounded runs hung for about 5 minutes each before being killed: a mutant that turned an error path into a blocking daemon, and a DST probe of a `Next` that looped forever. Both were real bugs a bounded run would have reported in seconds.
