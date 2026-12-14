@@ -21,6 +21,13 @@ resolve_target_dir() {
     cd_path="${cd_path%"${cd_path##*[![:space:]]}"}"
     cd_path="${cd_path%\"}"; cd_path="${cd_path#\"}"
     cd_path="${cd_path%\'}"; cd_path="${cd_path#\'}"
+    # The shell would expand a leading ~ or $HOME before cd runs; do the
+    # same, or `cd ~/repo && git commit` is checked against the wrong repo.
+    case "$cd_path" in
+      "~" | "~/"*) cd_path="${HOME}${cd_path#\~}" ;;
+      '${HOME}'*) cd_path="${HOME}${cd_path#\$\{HOME\}}" ;;
+      '$HOME'*) cd_path="${HOME}${cd_path#\$HOME}" ;;
+    esac
     [[ -d "$cd_path" ]] && dir="$cd_path"
   fi
   printf '%s\n' "$dir"

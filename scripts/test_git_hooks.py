@@ -142,6 +142,18 @@ def test_leading_cd_into_feature_allowed(env, main_repo, feature_repo, not_a_rep
 
 
 @pytest.mark.parametrize(
+    "target",
+    ["~/src/repo", "$HOME/src/repo", "${HOME}/src/repo", '"$HOME/src/repo"'],
+)
+def test_leading_cd_expands_home(env, feature_repo, not_a_repo, target):
+    make_repo(Path(env["HOME"]) / "src" / "repo", "main")
+    command = f"cd {target} && {COMMIT}"
+    result = run_hook("protect-main.sh", env, command, feature_repo, not_a_repo)
+    assert result.returncode == 2
+    assert "Direct commit to 'main'" in result.stderr
+
+
+@pytest.mark.parametrize(
     ("command", "want"),
     [
         (f"ALLOW_MAIN_COMMIT=1 {COMMIT}", 0),
