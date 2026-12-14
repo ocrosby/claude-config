@@ -12,6 +12,8 @@ sessions/
 shell-snapshots/
 todos/
 hooks/hook-debug.log
+# Anthropic skills Claude Code syncs from claude.ai; per-account and rewritten each sync
+skills/synced/
 
 # OS / editor noise
 .DS_Store
