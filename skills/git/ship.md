@@ -77,6 +77,7 @@ After the last group: `git stash drop`.
 ## Direct-to-Main (`-m` / `-p`)
 
 - `-m` and `-p` are mutually exclusive. If both are passed: stop and ask.
+- Run the protected-branch check from `CLAUDE.md` `# PR Discipline` **before committing**. If `main` is protected: stop, report it, and suggest branch mode. Checking first avoids leaving a local commit on `main` that the push cannot deliver. Continue only if the user explicitly authorizes the bypass, and then push with `ALLOW_PROTECTED_PUSH=1 git push origin main`.
 - Ensure on `main` (stash, checkout, pull, pop if needed).
 - Stage relevant files.
 - Invoke `/conventional-commit-msg`. **If `-p`**: override the commit type to `fix` regardless of what the diff suggests.
