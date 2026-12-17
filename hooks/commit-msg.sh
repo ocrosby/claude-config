@@ -32,8 +32,24 @@ echo "$(date -u +%FT%TZ) [hook: commit-msg] validating commit message" >> "$LOG"
 # Get the actual subject line from the most recent commit
 # shellcheck source=lib/target-dir.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/target-dir.sh" || exit 0
-SUBJECT=$(git -C "$(resolve_target_dir "$INPUT")" log -1 --pretty=%s 2>/dev/null)
+TARGET_DIR=$(resolve_target_dir "$INPUT")
+SUBJECT=$(git -C "$TARGET_DIR" log -1 --pretty=%s 2>/dev/null)
 [[ -z "$SUBJECT" ]] && exit 0
+
+# Skip merge commits. `@commitlint/config-conventional` exempts them via
+# commitlint's own defaultIgnores, so a repo's CI accepts exactly the message
+# this hook would reject — `Merge branch 'main' into <branch>`, which git
+# writes and which cannot be made conventional without lying about what the
+# commit is. Warning on it trains the reader to ignore the hook.
+#
+# Detected by parent count rather than a `^Merge ` subject match, so a merge
+# with a hand-written message is exempt too. Hit on 2026-12-17 resolving
+# conflicts on sun-gis-python-tools#103, where CI's commitlint passed on the
+# merge commit this hook flagged.
+if git -C "$TARGET_DIR" rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1; then
+  echo "$(date -u +%FT%TZ) [hook: commit-msg] skipped: HEAD is a merge commit" >> "$LOG"
+  exit 0
+fi
 
 # Conventional commits pattern: type(optional-scope)[!]: description
 PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9/_-]+\))?(!)?: .+'
