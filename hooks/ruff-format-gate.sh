@@ -52,12 +52,23 @@ fi
 
 # `ruff format --check` exits non-zero when any file would be reformatted;
 # stdout lists the offending paths.
-if ! OUT=$(cd "$PROJ_DIR" && "${RUFF[@]}" format --check "${PY_FILES[@]}" 2>&1); then
+#
+# `--force-exclude` is mandatory here: ruff honours `exclude` / `extend-exclude`
+# only when it is discovering files itself. Passing paths explicitly — which
+# this gate must do, since it checks exactly the staged set — overrides them,
+# so without this flag the gate reports files the project deliberately excludes
+# from formatting. `sun-gis-python-tools` sets
+# `[tool.ruff.format] exclude = ["tests/**/*.py"]`; the gate blocked a merge
+# commit there over 16 test files that the project's own `ruff format` skips
+# and that CI reports as clean. Obeying it would have reformatted the excluded
+# tree. The flag makes the gate agree with each project's config instead of
+# second-guessing it.
+if ! OUT=$(cd "$PROJ_DIR" && "${RUFF[@]}" format --check --force-exclude "${PY_FILES[@]}" 2>&1); then
   echo "$HOOK ACTION: staged Python file(s) fail \`ruff format --check\`. Reformat and re-stage before committing:" >&2
   echo "" >&2
   echo "$OUT" >&2
   echo "" >&2
-  echo "  ${RUFF[*]} format ${PY_FILES[*]}" >&2
+  echo "  ${RUFF[*]} format --force-exclude ${PY_FILES[*]}" >&2
   echo "  git add ${PY_FILES[*]}" >&2
   exit 2
 fi
