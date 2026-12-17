@@ -183,6 +183,85 @@ def test_bypass_from_hook_environment(env, main_repo, not_a_repo, command, varia
     assert result.returncode == 0
 
 
+# The force-push check used to glob the whole command string for the force flag
+# and for "main", so text anywhere in the tool call decided the verdict. A PR
+# body describing ruff's force-exclude flag blocked an ordinary branch push.
+PUSH_THEN_PR_BODY = (
+    "git push -q -u origin feature | tail -2; "
+    'gh pr create --body "adds --force-exclude to the gate"'
+)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        PUSH_THEN_PR_BODY,
+        'git push origin feature && echo "--force"',
+        "git commit -m 'prefer --force-with-lease' && git push origin feature",
+        'git push origin feature; gh pr create --body "--force-exclude on main"',
+    ],
+)
+def test_force_flag_read_from_the_push_invocation_only(
+    env, feature_repo, not_a_repo, command
+):
+    """Text after a command separator is not part of the push."""
+    result = run_hook("protect-main.sh", env, command, feature_repo, not_a_repo)
+    assert result.returncode == 0
+    assert "Force-push" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push --force origin main",
+        "git push -f origin master",
+        "git push -qf origin main",
+        "git push --force origin +main:main",
+        "git push --force origin HEAD:main",
+        "git push --force-if-includes origin main",
+        # No refspec: the target is the checked-out branch. The old glob looked
+        # for "main" in the command text, found none, and let this through --
+        # the single most destructive shape the check exists to stop.
+        "git push --force",
+        "git push -f",
+    ],
+)
+def test_force_push_to_main_blocks(env, main_repo, not_a_repo, command):
+    result = run_hook("protect-main.sh", env, command, main_repo, not_a_repo)
+    assert result.returncode == 2
+    assert "Force-push to a protected branch" in result.stderr
+
+
+@pytest.mark.parametrize("branch", ["fix/domain-model", "feature/maintenance", "remain"])
+def test_force_push_to_branch_merely_containing_main_allowed(
+    env, tmp_path, not_a_repo, branch
+):
+    """`fix/domain-model` is not main; the old substring glob said it was."""
+    repo = make_repo(tmp_path / "named", branch)
+    command = f"git push --force origin {branch}"
+    result = run_hook("protect-main.sh", env, command, repo, not_a_repo)
+    assert result.returncode == 0
+    assert "Force-push" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push --force-with-lease origin main",
+        "git push --force-with-lease=main origin main",
+    ],
+)
+def test_force_with_lease_is_not_treated_as_force(env, main_repo, not_a_repo, command):
+    """The hook recommends force-with-lease, so it must not block it as force.
+
+    It still reaches the ruleset pre-flight, which is the check that should
+    speak for a protected branch.
+    """
+    result = run_hook("protect-main.sh", env, command, main_repo, not_a_repo)
+    assert "Force-push to a protected branch" not in result.stderr
+    assert "requires changes via pull request" in result.stderr
+
+
 @pytest.mark.parametrize(
     ("subject", "want", "needle"),
     [

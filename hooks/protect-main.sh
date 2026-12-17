@@ -35,6 +35,73 @@ has_bypass() {
 
 TARGET_DIR=$(resolve_target_dir "$INPUT")
 
+# The text of the push invocation alone, with everything after a command
+# separator removed.
+#
+# Every check below used to glob-match $COMMAND as a whole, so any text anywhere
+# in the tool call could trip it: a heredoc PR body, a commit message, a
+# filename. A `gh pr create` body describing ruff's force-exclude flag blocked an
+# ordinary non-force branch push on 2026-12-17 — and then blocked the commit that
+# fixes it, because the patch quotes the flag. Narrowing to the invocation is
+# what makes flag detection mean anything.
+push_segment() {
+  local seg="$COMMAND"
+  [[ "$seg" == *"git push"* ]] || return 1
+  seg="${seg#*git push}"
+  seg="${seg%%$'\n'*}"
+  seg="${seg%%&&*}"
+  seg="${seg%%;*}"
+  seg="${seg%%|*}"
+  printf '%s' "$seg"
+}
+
+# True for a history-rewriting push. `--force-with-lease` is deliberately NOT
+# force here: it is the form this hook's own message tells you to use, and the
+# old glob matched it too, so the hook blocked its own advice.
+#
+# Short flags are tested per token so bundles (`-qf`) count, which the old
+# `" -f "` match missed.
+is_force_push() {
+  local seg="$1" tok
+  for tok in $seg; do
+    case "$tok" in
+      --force|--force-if-includes) return 0 ;;
+      --force-with-lease|--force-with-lease=*) continue ;;
+      --*) continue ;;
+      -*) [[ "$tok" == *f* ]] && return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# The branch a push actually lands on: the refspec's destination when the command
+# names one, else the checked-out branch.
+#
+# This replaces a glob for "main" over the whole command, which was wrong in both
+# directions — it matched any branch whose name merely contains the word
+# (`fix/domain-model`), and it missed a bare force push run while main is checked
+# out, because no refspec appears in the text at all. That second case is the
+# exact one the check exists to stop.
+push_target_branch() {
+  local seg="$1" tok branch="" positional=()
+  for tok in $seg; do
+    case "$tok" in
+      -*) continue ;;
+      *'<'*|*'>'*) continue ;;
+      *) positional+=("$tok") ;;
+    esac
+  done
+  if [[ ${#positional[@]} -ge 2 ]]; then
+    branch="${positional[1]}"
+    branch="${branch#+}"
+    branch="${branch##*:}"
+  fi
+  [[ -z "$branch" ]] && branch=$(git -C "$TARGET_DIR" branch --show-current 2>/dev/null)
+  printf '%s' "$branch"
+}
+
+PUSH_SEGMENT=$(push_segment) || PUSH_SEGMENT=""
+
 # Check for direct commits to main/master
 # ALLOW_MAIN_COMMIT=1 is set by /ship -m and /ship -p for authorized direct-main
 # commits. It skips only this check, so a compound command still gets the push
@@ -51,8 +118,9 @@ if [[ "$COMMAND" == *"git commit"* ]] && ! has_bypass ALLOW_MAIN_COMMIT; then
 fi
 
 # Check for force-push to main/master
-if [[ "$COMMAND" == *"git push"* ]] && ([[ "$COMMAND" == *"--force"* ]] || [[ "$COMMAND" == *" -f "* ]] || [[ "$COMMAND" == *" -f" ]]); then
-  if [[ "$COMMAND" == *"main"* || "$COMMAND" == *"master"* ]]; then
+if [[ -n "$PUSH_SEGMENT" ]] && is_force_push "$PUSH_SEGMENT"; then
+  FORCE_BRANCH=$(push_target_branch "$PUSH_SEGMENT")
+  if [[ "$FORCE_BRANCH" == "main" || "$FORCE_BRANCH" == "master" ]]; then
     echo "[hook: protect-main] ERROR: Force-push to a protected branch is not allowed."
     echo ""
     echo "  Force-pushing to main/master can overwrite history and break other contributors."
@@ -68,14 +136,10 @@ fi
 # rulesets, which would otherwise fail this check open). Best-effort: requires
 # `gh` auth against a github.com remote; fails open if either is unavailable,
 # since this is a safety net, not the sole guard.
-if [[ "$COMMAND" == *"git push"* ]] && [[ "$COMMAND" != *"--force"* ]] && [[ "$COMMAND" != *" -f "* ]] && [[ "$COMMAND" != *" -f" ]]; then
+if [[ -n "$PUSH_SEGMENT" ]] && ! is_force_push "$PUSH_SEGMENT"; then
   # ALLOW_PROTECTED_PUSH=1 is the explicit escape valve for a genuinely authorized bypass
   if ! has_bypass ALLOW_PROTECTED_PUSH; then
-    PUSH_BRANCH=""
-    if [[ "$COMMAND" =~ git[[:space:]]+push[[:space:]]+[A-Za-z0-9_.-]+[[:space:]]+([A-Za-z0-9_./-]+) ]]; then
-      PUSH_BRANCH="${BASH_REMATCH[1]##*:}"
-    fi
-    [[ -z "$PUSH_BRANCH" ]] && PUSH_BRANCH=$(git -C "$TARGET_DIR" branch --show-current 2>/dev/null)
+    PUSH_BRANCH=$(push_target_branch "$PUSH_SEGMENT")
 
     REMOTE_URL=$(git -C "$TARGET_DIR" remote get-url origin 2>/dev/null)
     if [[ -n "$PUSH_BRANCH" && "$REMOTE_URL" == *"github.com"* ]]; then
