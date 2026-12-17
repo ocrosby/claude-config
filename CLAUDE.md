@@ -55,6 +55,16 @@ Never `Read`, `cat`, `head`, `tail`, `rg` or `grep -n` a file that may hold a cr
 
 **Why:** 2026-10-20, reading `~/.claude/settings.local.json` to add one `permissions.allow` entry printed its `ANTHROPIC_AUTH_TOKEN` in full. The file was only being edited, never needed to be read in the clear.
 
+# Shell Gotchas (zsh)
+
+The shell is zsh, not bash. The traps below return **wrong output with exit 0** rather than an error, so they are invisible unless you check the resolved argument.
+
+- **Always brace a variable before `:` in a git rev-spec.** zsh applies history modifiers (`:s`, `:h`, `:t`, `:r`, `:e`, `:g`) to a bare `$var`, and **double quotes do not protect it**: `"$tag:src/file.py"` collapses to `v5.16.0` because `:s` reads `u` as its delimiter, while `"${tag}:src/file.py"` is intact (verified, zsh 5.9). Write `git show "${tag}:src/file.py"`. Same for `git cat-file`, `git diff "${a}:f" "${b}:f"`, and every other `rev:path` argument.
+- **Unquoted parameter expansions do not word-split.** `set -- $spec` leaves `$2` empty where bash would split on whitespace. Use explicit `${spec%%:*}` / `${spec#*:}`, or an array.
+- **When a loop returns impossible results, check the resolved argument before blaming the tool.** Echo the command or run one iteration by hand with a literal value. A pattern that "doesn't match" is far more often a mangled argument than a broken `rg` or `grep`.
+
+**Why:** 2026-12-16, determining which `sun-qa-python-tools` release first carried the request timeout. A loop of `git show "$t:sun_qa_python_tools/shared/request.py" | rg -cF ...` reported 0 matches for **every** tag — including one where a hand-typed `git show v5.16.0:<path>` plainly printed the line. Four turns went to suspecting `grep`, then `rg`, then `grep -F`, before the cause (`$t:s...` parsed as a substitution modifier, so each command was really `git show $t` and returned the whole commit) surfaced. The conclusion drawn from that bad output — "the fix shipped in no release" — was the exact opposite of the truth: it shipped in v5.8.1.
+
 # Task Tracking
 
 For multi-step work, create `TODO.md` at the repo root with a checklist; add to `.gitignore` on first write.
