@@ -1,0 +1,104 @@
+# Scope for `/audit commits` (scripts/audit_commits.py).
+#
+# A named list, deliberately: the org has ~2,100 repos and this machine has
+# ~200 checkouts, and scanning either wholesale produces a report nobody
+# finishes reading. Add a repo when you actually care about what lands in it.
+#
+# Resolution order per repo: an existing local checkout (searched to depth 4
+# under `search_roots`, because TheWeatherCompany checkouts are not flat),
+# else a lazy-blob clone under ~/.cache/sun-claude/audit-commits/.
+# Local checkouts are only ever fetched -- never pulled, never checked out.
+
+repos:
+  # Highest blast radius first: these provision infrastructure or are consumed
+  # by every other repo in the fleet.
+  - TheWeatherCompany/LE-b2c-terraform
+  - TheWeatherCompany/sun-fastly-terraform
+  - TheWeatherCompany/sun-b2c-argo-catalog
+  - TheWeatherCompany/sun-charts
+  - TheWeatherCompany/sun-oapi-cluster-auto
+  - TheWeatherCompany/sun-micro-cluster-automation
+  - TheWeatherCompany/sun-mgmt-cluster-auto
+  # Shared tooling: a compromise here propagates into every consuming repo.
+  - TheWeatherCompany/sun-qa-python-tools
+  - TheWeatherCompany/sun-devops-python-tools
+  - TheWeatherCompany/sun-gis-python-tools
+  - TheWeatherCompany/sun-qa-pipeline-library
+  - TheWeatherCompany/sun-pre-commit-hooks
+  # Test data and mocks: credential-adjacent by nature.
+  - TheWeatherCompany/sun-qa-data
+  - TheWeatherCompany/sun-qa-wiremock
+  # Representative acceptance-tests repo. Add more of the fleet as needed --
+  # the whole fleet at once is a long run, so prefer a --repo one-off for a
+  # single suite.
+  - TheWeatherCompany/sun-oapi-acceptance-tests
+
+# Branches where a commit is expected to have arrived through a pull request.
+# Only refs that actually exist in a clone are scanned, so listing all four is
+# harmless for a repo that has only `main`.
+protected_branches:
+  - main
+  - master
+  - stage
+  - develop
+
+# Where to look for existing checkouts before cloning.
+search_roots:
+  - ~/src/github/TheWeatherCompany
+
+identity:
+  # Commit authorship is self-asserted -- `git config user.email` is whatever
+  # the author typed -- so this is a "looks unusual" filter, not an auth check.
+  allowed_domains:
+    - weather.com
+    - ibm.com
+    - users.noreply.github.com
+
+  # Known-good addresses outside the allowed domains. Verified 2026-12-18: 91
+  # of the last 500 commits in sun-oapi-acceptance-tests are authored as
+  # omar.crosby@gmail.com, so without this entry the identity family is
+  # roughly 20% false positives on this account's own work.
+  allowed_emails:
+    - omar.crosby@gmail.com
+
+  # Identities for which committer != author is normal rather than suspicious:
+  # GitHub's web-flow committer on a squash merge, and the bots.
+  known_bots:
+    - noreply@github.com
+    - web-flow
+    - dependabot[bot]
+    - github-actions[bot]
+    - renovate[bot]
+
+# Per-repo additions to the identity allowlists above. Additive and
+# repo-scoped on purpose: a vendor who legitimately commits to one repo must
+# not become trusted across the whole fleet, which a global allowed_domains
+# entry would do. Keys are globs matched against the repo name and owner/name.
+repo_overrides:
+  sun-fastly-terraform:
+    # Verified 2026-12-18: 41 of the last 60 days of commits on this repo are
+    # authored from @fastly.com by Fastly's own engineers (Eden Melgar,
+    # Michael Perrin) working on our CDN configuration. Expected collaboration
+    # on this repo only.
+    allowed_domains: [fastly.com]
+
+timing:
+  # Evaluated in the *author's* own UTC offset, so a colleague's 19:00 in
+  # Europe is their evening, not an anomaly. Timing never raises a finding on
+  # its own; it rides along as context and escalates a content-risk finding one
+  # severity step.
+  workday_start: 7
+  workday_end: 20
+  weekend_days: [5, 6] # Mon=0 ... Sat=5, Sun=6
+
+# Triaged false positives. Keys {repo, sha, rule, path} are all optional and
+# any omitted key is a wildcard; `sha` matches on prefix, `repo` and `path`
+# accept glob patterns. Every entry needs a `reason` -- an unexplained
+# suppression is indistinguishable from a cover-up.
+#
+# Example:
+#   - repo: sun-qa-data
+#     rule: secret-added
+#     path: fixtures/expected/*.json
+#     reason: "recorded API fixtures contain a redacted apiKey field, checked 2026-12-18"
+suppressions: []
