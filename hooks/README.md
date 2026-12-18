@@ -37,6 +37,7 @@ Hooks remind, warn, or block — but Claude still sees their output and can resp
 
 | Hook | Event | Matcher | Purpose |
 |---|---|---|---|
+| `code-freeze-guard.sh` | PreToolUse | `Bash` | During a declared code freeze, blocks anything that publishes to a frozen GitHub owner's repos — `git push`, `gh pr create/merge/ready`, `gh release create/upload`, `gh api` with a mutating method. Scope comes from the git remote, so it covers any clone in any directory. Declared and lifted with `scripts/code_freeze.py`; the freeze file's presence is the signal. Local commits and branches are never blocked. |
 | `protect-main.sh` | PreToolUse | `Bash` + `if`: `Bash(git commit *)`, `Bash(git push *)` | Blocks direct commits and pushes to `main`/`master` |
 | `skip-ci-guard.sh` | PreToolUse | `Bash` + `if`: `Bash(git commit *)`, `Bash(gh pr merge *)` | Blocks a commit or merge message containing a GitHub CI-skip marker, which skips CI even when only mentioned |
 | `conflict-check.sh` | PreToolUse | `Bash` + `if`: `Bash(git push *)` | Warns when branch files overlap with `origin/main` changes — suggests rebase before push |
