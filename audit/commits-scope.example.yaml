@@ -1,0 +1,90 @@
+# Template for `/audit commits`. Copy to ~/.claude-private/audit/commits-scope.yaml
+# and fill in your own values:
+#
+#   mkdir -p ~/.claude-private/audit && chmod 700 ~/.claude-private
+#   cp audit/commits-scope.example.yaml ~/.claude-private/audit/commits-scope.yaml
+#   chmod 600 ~/.claude-private/audit/commits-scope.yaml
+#
+# The real file is NOT kept here, and must not be. It names real repositories,
+# real collaborators and internal credential identifiers -- each of which is
+# information about an organisation, whether or not it is a secret. A personal
+# dotfiles repo is the wrong place for an inventory of a private estate.
+
+# A named list, deliberately: scanning a whole org wholesale produces a report
+# nobody finishes reading. Add a repo when you care what lands in it.
+repos:
+  - example-org/example-service
+  - example-org/example-shared-tools
+  - example-org/example-infra
+
+# Branches where a commit is expected to have arrived through a pull request.
+# Only refs that exist in a clone are scanned, so listing extras is harmless.
+protected_branches:
+  - main
+  - master
+  - stage
+  - develop
+
+# Where to look for existing checkouts before cloning into the cache.
+search_roots:
+  - ~/src
+
+identity:
+  # Commit authorship is self-asserted -- `git config user.email` is whatever
+  # the author typed -- so this is a "looks unusual" filter, not an auth check.
+  allowed_domains:
+    - example.com
+    - users.noreply.github.com
+
+  # Known-good addresses outside the allowed domains. Without these, a
+  # contributor who commits from a personal address is a standing false
+  # positive on every run.
+  allowed_emails: []
+
+  # Identities for which committer != author is normal: the web-flow committer
+  # on a squash merge, and the bots.
+  known_bots:
+    - noreply@github.com
+    - web-flow
+    - dependabot[bot]
+    - github-actions[bot]
+    - renovate[bot]
+
+# Per-repo additions to the allowlists above. Additive and repo-scoped on
+# purpose: a vendor who legitimately commits to one repo must not become
+# trusted across the whole list.
+repo_overrides:
+  example-infra:
+    allowed_domains: [vendor.example]
+
+# Organisation-specific credential patterns. These belong here rather than in
+# the scanner, because a named internal cookie, header or token is itself
+# information about the organisation that uses it.
+#
+#   pattern    regex; match the VALUE, never the bare name -- matching a
+#              credential's name flags every legitimate reference to it
+#   severity   critical | high | medium | low   (default critical)
+#   code_only  skip documentation and test paths (default true)
+extra_secret_patterns: []
+# - pattern: '\bMYCOOKIE=[A-Za-z0-9+/_=-]{16,}'
+#   label: internal session cookie value
+#   severity: critical
+#   code_only: true
+
+timing:
+  # Evaluated in the *author's* own UTC offset, so a colleague's 19:00 in
+  # another timezone is their evening, not an anomaly. Timing never raises a
+  # finding alone; it escalates a content-risk finding one step.
+  workday_start: 7
+  workday_end: 20
+  weekend_days: [5, 6] # Mon=0 ... Sat=5, Sun=6
+
+# Triaged false positives. Keys {repo, sha, rule, path} are all optional and any
+# omitted key is a wildcard; `sha` matches on prefix, `repo`/`path` take globs.
+# Every entry needs a `reason` -- an unexplained suppression is
+# indistinguishable from a cover-up.
+suppressions: []
+# - repo: example-shared-tools
+#   rule: secret-added
+#   path: fixtures/expected/*.json
+#   reason: "recorded fixtures carry a redacted apiKey field, checked 2026-01-01"
