@@ -55,6 +55,24 @@ Never `Read`, `cat`, `head`, `tail`, `rg` or `grep -n` a file that may hold a cr
 
 **Why:** 2026-10-20, reading `~/.claude/settings.local.json` to add one `permissions.allow` entry printed its `ANTHROPIC_AUTH_TOKEN` in full. The file was only being edited, never needed to be read in the clear.
 
+# Env Files Are Never Committed (enforced by hook)
+
+`.env` and every `.env.<suffix>` variant stays out of git, in every repo. Templates (`.env.example`, `.env.sample`, `.env.template`, `.env.dist`) are the exception and stay tracked. `hooks/env-file-guard.sh` enforces this on the git add and git commit invocations, so it is not skippable:
+
+- **Blocks** when an env file is staged or already tracked, or when a bulk stage-everything would sweep in one that `.gitignore` does not cover.
+- **Warns** when an unignored env file merely exists and the command would not stage it.
+- **Remediation order is fixed:** add the ignore rule, then `git rm --cached`, then **rotate every credential in the file**. Untracking does not unpublish it; history and the remote still have it.
+
+Always write three lines, never a bare `.env` — that one line does not cover `.env.local`:
+
+```
+.env
+.env.*
+!.env.example
+```
+
+**Why:** 2026-12-17, a nested env file (a `<subdir>/.env`) was found tracked in a private work repo, carrying a live API token committed months earlier. The root `.gitignore` *did* say `.env`, and that pattern *does* match a nested `.env` — but **gitignore never applies to an already-tracked file**, so the rule was present and the secret shipped anyway. Nothing warned, at staging or commit time, for months.
+
 # Shell Gotchas (zsh)
 
 The shell is zsh, not bash. The traps below return **wrong output with exit 0** rather than an error, so they are invisible unless you check the resolved argument.

@@ -43,6 +43,16 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(git add *)",
+            "command": "~/.claude/hooks/env-file-guard.sh"
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "~/.claude/hooks/env-file-guard.sh"
+          },
+          {
+            "type": "command",
             "if": "Bash(git commit *)",
             "command": "~/.claude/hooks/protect-main.sh"
           },
