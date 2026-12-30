@@ -20,3 +20,11 @@ skills/synced/
 *.swp
 *~
 __pycache__/
+
+# Never commit a populated audit scope: it names real repos, real people and
+# internal credential identifiers. The real file lives in ~/.claude-private/.
+# Only the placeholder template is tracked.
+audit/commits-scope.yaml
+audit/*-scope.yaml
+!audit/*-scope.example.yaml
+code-freeze.json
