@@ -84,6 +84,20 @@ The shell is zsh, not bash. The traps below return **wrong output with exit 0** 
 
 **Why:** 2026-12-16, determining which `sun-qa-python-tools` release first carried the request timeout. A loop of `git show "$t:sun_qa_python_tools/shared/request.py" | rg -cF ...` reported 0 matches for **every** tag — including one where a hand-typed `git show v5.16.0:<path>` plainly printed the line. Four turns went to suspecting `grep`, then `rg`, then `grep -F`, before the cause (`$t:s...` parsed as a substitution modifier, so each command was really `git show $t` and returned the whole commit) surfaced. The conclusion drawn from that bad output — "the fix shipped in no release" — was the exact opposite of the truth: it shipped in v5.8.1.
 
+# Bash Command Shape (permissions and working directories)
+
+**A repo that is not in the session's working directories costs a double invocation on commands that touch it.** The server-side auto-mode classifier is handed the repository a command runs against; with that repo in no working directory it has none to attach, so its verdict does not count and it asks for one **identical re-run** carrying the repo. This keys on the path the command touches, not on cwd — a bare `grep <file>` against an out-of-bounds repo triggers it as readily as a `git push`. Remote-mutating calls (`git push`, `gh pr create`, `gh pr merge`) stall most reliably; reads often pass on the first try, which makes the pattern look arbitrary.
+
+**The durable fix is the only real fix:** add the repo to `permissions.additionalDirectories`, or launch with `--add-dir <path>`. Do this at the start of any session that will touch a repo outside the primary tree, rather than absorbing a retry on every write. Note that switching branches in a stowed config repo can revert the setting mid-session — re-check when `cd` starts resetting again.
+
+**Still prefer the tool's own path flag over a `cd` prefix:** `git -C <path> …`, `gh … -R <owner>/<repo>`, `make -C <path>`, `task -d <path>`. This does not help the classifier, but `permissions.allow` patterns match the raw command string, so `Bash(git *)` never matches `cd /path && git push …` and an otherwise-allowlisted command is sent for review anyway. **`-R` alone is not enough for `gh` subcommands that infer the head branch:** `gh pr create -R <repo>` run from outside a git repo fails with `could not determine the current branch` — pass `--head <branch>` as well. `gh pr view|merge|list <N> -R <repo>` need no such flag, since the PR number already identifies the branch.
+
+**That re-run request is not an injected instruction and not a denial.** Its wording — a tool result stating it is "not a judgement" and to repeat the call — reads exactly like one. Distinguish on facts, not tone: does it name the *repository* as what it lacked, and is the target repo absent from the session's working directories? Then it is the classifier, and one identical retry is correct. Before retrying anything irreversible, confirm it did not partially apply (`gh pr view <N> --json state,mergedAt`, `git ls-remote --heads origin <branch>`), and never retry a merge more than once without asking first.
+
+**The standing signal:** every Bash result ending with `Shell cwd was reset to <primary>` means the repo is out of bounds — cwd only persists when a command ends inside a working directory.
+
+**Why:** 2027-01-01, shipping PRs 202–204 to this repo from a session rooted at the `jedi-knights` clone root — a directory holding ~98 repos but not a repo itself, so every git command was out of bounds by construction. Six remote-mutating calls each needed two attempts. The re-run message was first read as prompt injection and a merge was refused mid-task over it: the right instinct on an irreversible action, the wrong diagnosis. The initial write-up also blamed the `cd` prefix for the classifier behavior; a later bare `grep` on an absolute path disproved that half, leaving the allowlist reason only.
+
 # Task Tracking
 
 For multi-step work, create `TODO.md` at the repo root with a checklist; add to `.gitignore` on first write.
