@@ -257,7 +257,10 @@ The helper scripts under `scripts/` are PEP 723 single-file scripts — run them
 ./scripts/check_docs.py . --fail-on=must       # gate on Must Fix across the repo
 ./scripts/check_stow.py                        # is the package actually linked?
 ./scripts/tally_invocations.py                 # which skills actually get used
+./scripts/survey_workspace.py --root ~/src/github.com/jedi-knights
 ```
+
+`survey_workspace.py` reports portfolio-wide trends across a multi-repo clone root — activity, build entrypoints, toolchain versions, CI shapes, dirty checkouts, and branch names repeated across sibling repos. Use it to refresh a workspace `CLAUDE.md` repo map instead of re-deriving the same facts repo by repo.
 
 Scripts with behavior worth pinning have a sibling test file, run the same way:
 
