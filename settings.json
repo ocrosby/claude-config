@@ -22,7 +22,8 @@
     "deny": [],
     "defaultMode": "auto",
     "additionalDirectories": [
-      "/tmp"
+      "/tmp",
+      "/Users/omar/src/github.com/ocrosby/claude-config"
     ]
   },
   "model": "claude-opus-5",
